@@ -10,7 +10,7 @@
 ## 1. Analysis Workflow (`OpenCode` - Free)
 1. Read `.ai/memory/INDEX.md` first to leverage past architectural decisions and stage logs.
 2. Read **only** explicitly required files for the current task. Do **NOT** read all files or scan source directories indiscriminately.
-3. Take all other architectural details, module boundaries, and conventions from `.ai/memory/` and `.ai/PROJECT_CONTEXT.md`.
+3. Take all other architectural details, module boundaries, and conventions from `.ai/memory/`, `.ai/PROJECT_CONTEXT.md`, `.ai/rules/test-rules.md`, and `.ai/rules/doc-rules.md`.
 4. Assess cross-service schema impacts (e.g. Java DTOs matching Python Pydantic models).
 
 ---
@@ -18,7 +18,9 @@
 ## 2. Planning Workflow (`Gemini 3.8` - Low)
 1. Formulate a step-by-step phased plan with clear verification steps using `.ai/TEMPLATES.md`.
 2. Break work into small, verifiable phases (Phase 1: Setup/Contracts, Phase 2: Core Logic, Phase 3: Tests).
-3. If the task alters module boundaries, adds libraries, or updates conventions, include an explicit step to update `.ai/PROJECT_CONTEXT.md`.
+3. Classify planned tests explicitly into `/unit` (`@UnitTest`, mocking external boundaries/DBs via `@MockitoBean`, >90% code & mutation coverage) vs `/integration` (`@IntegrationTest`, no mocks, manual execution) per `.ai/rules/test-rules.md`.
+4. Note documentation requirements per `.ai/rules/doc-rules.md` (proper Javadoc/docstrings with author `Yubraj Sahoo` and current date `YYYY-MM-DD`) for all planned modules and tests.
+5. If the task alters module boundaries, adds libraries, or updates conventions, include an explicit step to update `.ai/PROJECT_CONTEXT.md`.
 
 ---
 

@@ -4,8 +4,8 @@ springdotenv:
 spring:
   datasource:
     url: jdbc:h2:file:./data/expensedb;AUTO_SERVER=TRUE
-    username: sa
-    password:
+    username: ${H2_USERNAME:yubraj}
+    password: ${H2_PASSWORD:yubi@123}
     driver-class-name: org.h2.Driver
 
   jpa:

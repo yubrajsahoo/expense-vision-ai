@@ -101,6 +101,7 @@ Save to: `.ai/memory/YYYY-MM-DD_implementation_<topic>.md` (compiled to HTML via
 
 ## 4. Architectural & Convention Checks
 - [ ] Conforms to Java 25 / Python 3.12+ conventions
+- [ ] Proper Javadoc/docstrings included with author `Yubraj Sahoo` and current date (`YYYY-MM-DD`) per `.ai/rules/doc-rules.md`
 - [ ] No secrets committed; configurations abstracted into environment properties
 - [ ] Tests authored in-memory without external network dependencies
 - [ ] Ready for Quality Guardian verification
@@ -131,7 +132,8 @@ Save to: `.ai/memory/YYYY-MM-DD_debug_<topic>.md` (compiled to HTML via `python 
 | **Failed** | [Number] |
 | **Skipped** | [Number] |
 | **Duration** | [Seconds]s |
-| **Code Coverage** | [Percentage]% (Threshold: 80%) |
+| **Code Coverage** | [Percentage]% (Threshold: >90% unit) |
+| **Mutation Coverage** | [Percentage]% (Threshold: >90% unit) |
 
 ---
 
@@ -198,6 +200,7 @@ Save to: `.ai/memory/YYYY-MM-DD_review_<topic>.md` (compiled to HTML via `python
 ## 4. Convention Adherence Checklist
 - [ ] Layer boundaries respected (Controllers -> Services -> Repositories)
 - [ ] Secrets and credentials managed safely (no leakage in code/logs)
-- [ ] Tests authored and passing with >=80% coverage
+- [ ] Proper Javadoc/docstrings included with author `Yubraj Sahoo` and current date (`YYYY-MM-DD`) per `.ai/rules/doc-rules.md`
+- [ ] Unit tests in `/unit` passing with >90% code & mutation coverage; `/integration` follows `.ai/rules/test-rules.md`
 - [ ] Coding styles and formatting rules respected (Ruff / Java conventions)
 ```

@@ -40,6 +40,9 @@ expense-vision-ai/
 │   │   └── YYYY-MM-DD_<stage>_<topic>.md # Memory logs stored directly in folder
 │   ├── reports/                        # Interactive styled HTML reports (flat directory, git-ignored)
 │   │   └── YYYY-MM-DD_<topic>_<stage>.html # HTML reports compiled directly from memory
+│   ├── rules/                          # Repository-wide engineering & testing rules
+│   │   ├── doc-rules.md                # Javadoc & Python docstring standards (author & current date)
+│   │   └── test-rules.md               # Unit vs Integration test rules, @MockitoBean & >90% gates
 │   ├── PROJECT_CONTEXT.md              # Polyglot architecture, module map & engineering standards
 │   ├── TEMPLATES.md                    # Structured templates for reports, reviews & memory logs
 │   └── report_tool.py                  # HTML report compiler, memory logger & self-verification
@@ -50,10 +53,16 @@ expense-vision-ai/
 ├── expense-core-api/                   # Java 25 + Spring Boot 4.1.2 Service
 │   ├── src/main/java/io/github/yubrajsahoo/expense/expensecoreapi/
 │   │   ├── config/                     # H2, Security, Cloudinary & RestClient configs
+│   │   ├── entity/                     # JPA domain entities and enums (UserEntity, Role)
+│   │   ├── repository/                 # Spring Data JPA repositories (UserRepository)
 │   │   └── ExpenseCoreApiApplication.java
 │   ├── src/main/resources/             # application.yaml, application-dev.yml, application-prod.yml
-│   ├── src/test/java/                  # Unit and slice test suites
-│   ├── pom.xml                         # Maven project definition
+│   ├── src/test/java/io/github/yubrajsahoo/expense/expensecoreapi/
+│   │   ├── annotation/                 # @UnitTest and @IntegrationTest meta-annotations
+│   │   ├── unit/                       # @UnitTest suites (>90% code & mutation coverage; @MockitoBean external mocks)
+│   │   └── integration/                # Manual @IntegrationTest suites (no mocks, no coverage gate)
+│   ├── src/test/resources/             # unit-test.properties, integration-test.properties, application-test.yml
+│   ├── pom.xml                         # Maven project, Surefire filter, JaCoCo & PITest config
 │   └── .gitignore
 │
 └── expense-vision-service/             # Python 3.12+ + FastAPI Service
@@ -88,6 +97,8 @@ expense-vision-ai/
    - Never leak internal stack traces, DB queries, or credentials in client error responses or logs.
 4. **Minimal Scoped Changes:**
    - Keep changes tightly scoped to the current approved plan. Do not perform unrelated refactoring.
+5. **Documentation Comments & Attribution:**
+   - Follow [`.ai/rules/doc-rules.md`](.ai/rules/doc-rules.md) for all newly created or modified files: include proper doc comments with author `Yubraj Sahoo` and the current date (`YYYY-MM-DD`).
 
 ### B. Java (`expense-core-api`) Conventions
 1. **Dependency Injection:** Use constructor-based injection for all components. Never use `@Autowired` on private fields.
@@ -100,34 +111,32 @@ expense-vision-ai/
    - Inter-service calls to `expense-vision-service` must use configured `RestClient` beans with explicit connect and read timeouts.
    - Translate downstream HTTP 4xx/5xx responses into meaningful domain exceptions.
 5. **Validation:** Enforce Jakarta Bean Validation (`@NotNull`, `@NotBlank`, `@Positive`, etc.) on all incoming DTO requests in controllers using `@Valid`.
+6. **Javadoc:** Document all classes, interfaces, records, enums, annotations, and public/protected methods with `@author Yubraj Sahoo`, `@since YYYY-MM-DD`, and `@param`/`@return`/`@throws` tags per `.ai/rules/doc-rules.md`.
 
 ### C. Python (`expense-vision-service`) Conventions
 1. **Typing & Schemas:** Type annotate all function arguments, return types, and class attributes. Enforce strict Pydantic v2 schemas.
 2. **Deterministic Startup:** Never make outbound network requests or execute heavy disk/OCR operations during module import or application initialization.
 3. **Dependency Isolation:** External dependencies (Gemini SDK, OpenCV, `pytesseract`) must be accessed through service abstractions or injected dependencies.
 4. **Code Quality:** Ensure all code conforms to Ruff settings: `uv run ruff check` and `uv run ruff format` (88-char limit, target `py312`).
+5. **Docstrings:** Include module docstrings (`Author: Yubraj Sahoo`, `Date: YYYY-MM-DD`) and Google-style docstrings (`Args:`, `Returns:`, `Raises:`) on classes and functions per `.ai/rules/doc-rules.md`.
 
 ---
 
 ## 4. Testing Rules & Test Isolation
+All testing MUST follow [`.ai/rules/test-rules.md`](.ai/rules/test-rules.md):
 
 ### A. Java Service Testing (`expense-core-api`)
-- **Unit Tests:** Must run purely in-memory using JUnit 5 and Mockito. Mock all repositories, REST clients, and Cloudinary clients. Zero external network dependency.
-- **Spring Slice Tests:**
-  - `@DataJpaTest`: Use embedded H2 in-memory database to verify repository queries.
-  - `@RestClientTest`: Test HTTP client logic with `MockRestServiceServer`.
-  - `@WebMvcTest`: Test endpoint input validation, serialization, and status codes using `MockMvc`.
-- **Command:** `mvn test` or `./mvnw test` (Windows: `.\mvnw.cmd test`).
+- **Unit Tests (`unit.*` package, `@UnitTest`):** Uses `unit-test.properties` and runs in every environment (`.\mvnw.cmd test` / `./mvnw test`). Mock **only external services & DBs** using `@MockitoBean` (`org.springframework.test.context.bean.override.mockito.MockitoBean`) or Mockito. Must achieve **> 90% code coverage** (JaCoCo) and **> 90% mutation coverage** (PITest) verified via `.\mvnw.cmd verify`.
+- **Integration Tests (`integration.*` package, `@IntegrationTest`):** Uses `integration-test.properties` and `@Tag("integration")` with **no mocking** and no coverage requirement. Excluded by default in `pom.xml`; run manually via `.\mvnw.cmd test -Pintegration`.
 
 ### B. Python Vision Service Testing (`expense-vision-service`)
 - **Unit Tests (`tests/unit/`):**
   - Verify logic in isolation. Must run offline without Tesseract binary or network access.
-  - Mock `pytesseract.image_to_string` and Gemini calls.
-  - Command: `uv run pytest tests/unit` (maintain coverage >= 80%).
+  - Mock external boundaries (`pytesseract.image_to_string`, Gemini calls).
+  - Command: `uv run pytest tests/unit` (target > 90% coverage & mutation rigor per `.ai/rules/test-rules.md`).
 - **Integration Tests (`tests/integration/`):**
-  - Exercise real external dependencies, decorated with `@pytest.mark.integration`.
-  - Opt-in only: runs only when `RUN_INTEGRATION_TESTS=1` is provided.
-  - Command: `$env:RUN_INTEGRATION_TESTS="1"; uv run pytest -m integration tests/integration` (PowerShell).
+  - Exercise real external dependencies without mocks, decorated with `@pytest.mark.integration`.
+  - Manual opt-in only: `$env:RUN_INTEGRATION_TESTS="1"; uv run pytest -m integration tests/integration` (PowerShell).
 
 ---
 

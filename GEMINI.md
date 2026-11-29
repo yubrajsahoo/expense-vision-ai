@@ -2,8 +2,10 @@
 
 ## 1. Startup Protocol & Common Memory
 Every agent interacting with this repository shares a unified **Common Memory** and must follow this startup sequence:
-1. **Read Project Context & Common Memory:**
+1. **Read Project Context, Rules & Common Memory:**
    - Always read `.ai/PROJECT_CONTEXT.md` to understand architecture, module boundaries, tech stack, and conventions.
+   - Always read `.ai/rules/test-rules.md` for mandatory unit vs integration test placement, `@MockitoBean` usage, and >90% coverage/mutation rules.
+   - Always read `.ai/rules/doc-rules.md` for mandatory Java Javadoc and Python docstring standards (`Yubraj Sahoo` author and current date `YYYY-MM-DD`).
    - Always read `.ai/memory/INDEX.md` first. Memory preserves previous architectural decisions, file mappings, and past stage logs so agents do **not** need to rescan the codebase.
 2. **Strict Targeted File Reading (No Indiscriminate Reads):**
    - Do **NOT** read all files across directories. Read **only** explicitly required files directly relevant to the current task.
@@ -46,8 +48,8 @@ All lifecycle tasks are executed across **3 specialized agents** configured with
 
 #### 🛠️ Agent 2: Full-Stack Engineer
 - **Components:**
-  - **Implementation (`Gemini 4 Hydrogen` - High):** Executes approved plans from memory adhering to `.ai/PROJECT_CONTEXT.md` (Java 25 records, constructor injection, `@Transactional`, `RestClient` timeouts; Python Pydantic v2, Ruff formatting).
-  - **Test Authoring (`Gemini 3.8` - Medium):** Writes in-memory JUnit 5 / Mockito slice tests (`@DataJpaTest`, `@RestClientTest`) and Python zero-network unit tests (`tests/unit/`).
+  - **Implementation (`Gemini 4 Hydrogen` - High):** Executes approved plans from memory adhering to `.ai/PROJECT_CONTEXT.md` and `.ai/rules/doc-rules.md` (Java 25 records, constructor injection, `@Transactional`, `RestClient` timeouts; Python Pydantic v2, Ruff formatting; proper Javadoc/docstrings with author `Yubraj Sahoo` and current date `YYYY-MM-DD`).
+  - **Test Authoring (`Gemini 3.8` - Medium):** Follows `.ai/rules/test-rules.md` and `.ai/rules/doc-rules.md` — places `@UnitTest` tests in `/unit` mocking only external services/DBs via `@MockitoBean` (targeting >90% code and mutation coverage), places targeted unmocked `@IntegrationTest` tests in `/integration` (`@pytest.mark.integration` in Python), and includes doc comments with `Yubraj Sahoo` and current date `YYYY-MM-DD`.
 - **Automatic Report & Memory Generation:**
   - Automatically log memory, compile the HTML implementation report, and auto-open in IntelliJ:
     - Memory Update: Save to `.ai/memory/YYYY-MM-DD_implementation_<topic>.md` and update `INDEX.md`.
@@ -59,8 +61,8 @@ All lifecycle tasks are executed across **3 specialized agents** configured with
 
 #### 🛡️ Agent 3: Quality & Verification Guardian
 - **Components:**
-  - **Test Runner (`OpenCode` - Free):** Runs `./mvnw test` and `uv run pytest tests/unit`. Verifies coverage $\ge 80\%$. Diagnoses failure root causes.
-  - **Code Review (`Codex` - Free):** Reviews diffs against Correctness, Security/PII, Performance, and Conventions.
+  - **Test Runner (`OpenCode` - Free):** Runs `.\mvnw.cmd verify` (`./mvnw verify`) and `uv run pytest tests/unit` per `.ai/rules/test-rules.md`. Verifies unit code coverage $> 90\%$ and mutation coverage $> 90\%$ (integration tests run manually only). Diagnoses failure root causes.
+  - **Code Review (`Codex` - Free):** Reviews diffs against Correctness, Security/PII, Performance, Conventions, `.ai/rules/test-rules.md`, and `.ai/rules/doc-rules.md` compliance (proper doc comments, author `Yubraj Sahoo`, current date `YYYY-MM-DD`).
 - **Automatic Report & Memory Generation:**
   - Automatically log memory, compile HTML reports, and auto-open in IntelliJ:
     - Memory Update: Save test logs to `.ai/memory/YYYY-MM-DD_debug_<topic>.md` and review findings to `.ai/memory/YYYY-MM-DD_review_<topic>.md`, update `INDEX.md`.

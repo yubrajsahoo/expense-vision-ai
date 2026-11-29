@@ -5,7 +5,7 @@ spring:
   application:
     name: expense-core-api
   profiles:
-    active: ${SPRING_PROFILES_ACTIVE:local}
+    active: ${SPRING_PROFILES_ACTIVE:dev}
 
   servlet:
     multipart:

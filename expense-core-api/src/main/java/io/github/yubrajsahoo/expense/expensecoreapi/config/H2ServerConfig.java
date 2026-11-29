@@ -11,6 +11,9 @@ import java.sql.SQLException;
  * Configuration to start an H2 TCP Server for local development.
  * This allows external SQL clients (like DBeaver or IntelliJ) to connect
  * to the embedded H2 database.
+ *
+ * @author Yubraj Sahoo
+ * @since 2026-11-30
  */
 @Configuration
 @Profile("dev")
