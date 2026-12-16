@@ -67,12 +67,17 @@ expense-vision-ai/
 │
 ├── expense-core-api/                   # INITIALIZED Java 25 + Spring Boot 4.2.0 scaffold
 │   ├── pom.xml                         # Boot 4.2.0, Surefire, JaCoCo 0.8.16, PITest 1.30.2, Sonar 5.9.0.7382
+│   ├── .env.example                    # Local/prod environment variable template
+│   ├── .gitignore                      # Ignores /data/ and .env alongside Maven/IDE artifacts
 │   ├── lombok.config                   # Marks Lombok-generated code with @lombok.Generated
 │   ├── mvnw / mvnw.cmd                 # Maven Wrapper
 │   ├── src/main/
 │   │   ├── java/io/github/yubrajsahoo/vision/expensecoreapi/
 │   │   │   └── ExpenseCoreApiApplication.java
-│   │   └── resources/application.yaml
+│   │   └── resources/
+│   │       ├── application.yaml        # Port, default profile (dev), .env import, open-in-view=false, 10MB upload
+│   │       ├── application-dev.yml     # H2 file DB (MODE=PostgreSQL), H2 console, show-sql, Flyway, ddl-auto=validate
+│   │       └── application-prod.yml    # Neon PostgreSQL (${DB_URL}), Flyway, ddl-auto=validate, H2/Swagger off
 │   └── src/test/
 │       ├── java/io/github/yubrajsahoo/vision/expensecoreapi/
 │       │   ├── annotation/{UnitTest,IntegrationTest}.java
@@ -198,7 +203,8 @@ expense-core-api (Spring Boot Gateway)
   - `jacoco-maven-plugin` (`0.8.16`): generates XML/HTML reports (`target/site/jacoco/jacoco.xml`) and enforces `>= 90%` line and branch coverage in `verify` (excluding `**/config/**`, `**/dto/**`, `**/annotation/**`).
   - `pitest-maven` (`1.30.2`) + `pitest-junit5-plugin` (`1.2.3`): enforces `>= 90%` mutation and coverage thresholds in `verify` against `io.github.yubrajsahoo.vision.expensecoreapi.*` via `*.unit.*` tests (`failWhenNoMutations=false` while only the bootstrap class exists).
   - `sonar-maven-plugin` (`5.9.0.7382`): wired to `target/site/jacoco/jacoco.xml` via `sonar.coverage.jacoco.xmlReportPaths` and `sonar.coverage.exclusions`.
-- **Target Architecture & Persistence (Pending Implementation):** Spring Data JPA / Hibernate; Neon PostgreSQL in production (`prod`), H2 database in local dev/test (`dev`, `unit-test`, `integration-test`).
+- **Data & Config (`application*.yml`):** Default profile `dev` (`application.yaml` imports `optional:file:.env[.properties]` and sets `spring.jpa.open-in-view=false`). `dev` uses H2 file DB (`jdbc:h2:file:./data/expensedb;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;AUTO_SERVER=TRUE`), `/h2-console`, `flyway.enabled=true`, and `ddl-auto=validate`; `prod` uses Neon PostgreSQL (`${DB_URL}`, `${DB_USERNAME}`, `${DB_PASSWORD}`), `flyway.enabled=true`, `ddl-auto=validate`, and disables H2 console / SpringDoc endpoints.
+- **Target Architecture & Persistence (Pending Domain Implementation):** Spring Data JPA / Hibernate entities, Flyway SQL migrations (`db/migration/V1__init_schema.sql`), security, Vision `RestClient`, and Cloudinary integration.
   - Define explicit `@Column` names, constraints, and indexes.
   - Prefer lazy fetching on associations; use join fetches or entity graphs to avoid N+1 queries.
   - Wrap write service methods in `@Transactional(rollbackFor = Exception.class)`.
