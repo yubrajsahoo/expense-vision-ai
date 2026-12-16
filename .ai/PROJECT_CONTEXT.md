@@ -10,7 +10,7 @@
 | Module | Status | Stack | Role |
 | :--- | :--- | :--- | :--- |
 | `expense-vision-service/` | **Implemented** | Python `>=3.12`, FastAPI, Uvicorn, Pydantic v2, `uv`, OpenCV, Tesseract OCR, `google-genai`, Ruff, Pytest | AI worker & Gatekeeper microservice validating receipt/UPI images and extracting structured JSON |
-| `expense-core-api/` | **Planned / Uninitialized** *(prior prototype removed ahead of clean scaffolding)* | Java `25`, Spring Boot `4.x`, Maven Wrapper, Spring Data JPA, Spring Security (OAuth2 JWT), Neon PostgreSQL / H2, Cloudinary, `RestClient` | API gateway, auth, blob upload orchestration, ledger persistence, and sync routing to `expense-vision-service` |
+| `expense-core-api/` | **Initialized (Scaffold + Test/Quality Gates)** | Java `25`, Spring Boot `4.2.0`, Maven Wrapper, WebMVC, Data JPA, Flyway, Validation, Actuator, Spring AI Google GenAI (`2.1.0`), SpringDoc (`3.2.1`), H2 / PostgreSQL, Lombok, Surefire, JaCoCo (`0.8.16`), PITest (`1.30.2`), Sonar (`5.9.0.7382`) | Core Spring Boot service (bootstrap + test/coverage/mutation/Sonar gates ready; domain features pending) |
 | `expense-web-ui/` | **Planned (Version 1)** | React, Vite, TypeScript | Web dashboard for drag-and-drop receipt upload and editable expense ledger |
 | `expense-mobile-app/` | **Planned (Version 2)** | React Native (Android) | Mobile app with OS Share Target Intent to capture UPI screenshots directly |
 
@@ -65,7 +65,20 @@ expense-vision-ai/
 │       ├── unit/                       # Offline unit tests mirroring src/ modules
 │       └── integration/                # Live OCR + Gemini tests (router/ and services/)
 │
-├── expense-core-api/                   # PLANNED (not yet on disk) - Java 25 + Spring Boot 4.x
+├── expense-core-api/                   # INITIALIZED Java 25 + Spring Boot 4.2.0 scaffold
+│   ├── pom.xml                         # Boot 4.2.0, Surefire, JaCoCo 0.8.16, PITest 1.30.2, Sonar 5.9.0.7382
+│   ├── lombok.config                   # Marks Lombok-generated code with @lombok.Generated
+│   ├── mvnw / mvnw.cmd                 # Maven Wrapper
+│   ├── src/main/
+│   │   ├── java/io/github/yubrajsahoo/vision/expensecoreapi/
+│   │   │   └── ExpenseCoreApiApplication.java
+│   │   └── resources/application.yaml
+│   └── src/test/
+│       ├── java/io/github/yubrajsahoo/vision/expensecoreapi/
+│       │   ├── annotation/{UnitTest,IntegrationTest}.java
+│       │   ├── unit/ExpenseCoreApiApplicationTest.java
+│       │   └── integration/ExpenseCoreApiApplicationIntegrationTest.java
+│       └── resources/{unit-test,integration-test}.properties
 ├── expense-web-ui/                     # PLANNED (not yet on disk) - React + Vite + TypeScript
 └── expense-mobile-app/                 # PLANNED (not yet on disk) - React Native Android
 ```
@@ -175,12 +188,17 @@ expense-core-api (Spring Boot Gateway)
 
 ---
 
-## 5. Planned Modules Blueprint (Target Design)
+## 5. `expense-core-api` Status & Target Design
 
-### A. `expense-core-api` (Java 25 + Spring Boot 4.x)
+### A. Current `expense-core-api` Setup (Java 25 + Spring Boot 4.2.0)
 
-- **Base Package & Build:** `io.github.yubrajsahoo.expense.expensecoreapi`, Maven Wrapper (`mvnw` / `mvnw.cmd`).
-- **Data & Persistence:** Spring Data JPA / Hibernate; Neon PostgreSQL in production (`prod`), H2 database in local dev/test (`dev`, `unit-test`, `integration-test`).
+- **Base Package & Build:** `io.github.yubrajsahoo.vision.expensecoreapi`, Maven Wrapper (`mvnw` / `mvnw.cmd`), `pom.xml` (Spring Boot `4.2.0`, Java `25`, `spring-ai-bom` `2.1.0`, `springdoc-openapi-starter-webmvc-ui` `3.2.1`, Flyway + `flyway-database-postgresql`, H2 + PostgreSQL, Lombok + `lombok.config`).
+- **Configured Quality & Analysis Plugins (`pom.xml`):**
+  - `maven-surefire-plugin`: excludes `@Tag("integration")` and `**/integration/**` by default; `integration` Maven profile (`-Pintegration`) runs only `@Tag("integration")` and skips JaCoCo/PITest.
+  - `jacoco-maven-plugin` (`0.8.16`): generates XML/HTML reports (`target/site/jacoco/jacoco.xml`) and enforces `>= 90%` line and branch coverage in `verify` (excluding `**/config/**`, `**/dto/**`, `**/annotation/**`).
+  - `pitest-maven` (`1.30.2`) + `pitest-junit5-plugin` (`1.2.3`): enforces `>= 90%` mutation and coverage thresholds in `verify` against `io.github.yubrajsahoo.vision.expensecoreapi.*` via `*.unit.*` tests (`failWhenNoMutations=false` while only the bootstrap class exists).
+  - `sonar-maven-plugin` (`5.9.0.7382`): wired to `target/site/jacoco/jacoco.xml` via `sonar.coverage.jacoco.xmlReportPaths` and `sonar.coverage.exclusions`.
+- **Target Architecture & Persistence (Pending Implementation):** Spring Data JPA / Hibernate; Neon PostgreSQL in production (`prod`), H2 database in local dev/test (`dev`, `unit-test`, `integration-test`).
   - Define explicit `@Column` names, constraints, and indexes.
   - Prefer lazy fetching on associations; use join fetches or entity graphs to avoid N+1 queries.
   - Wrap write service methods in `@Transactional(rollbackFor = Exception.class)`.
