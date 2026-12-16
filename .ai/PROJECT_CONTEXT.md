@@ -1,153 +1,220 @@
-# Project Context & Engineering Rules
+# Project Context & Architecture Reference
 
-## 1. Architecture & Tech Stack
-
-Expense Vision AI is a polyglot microservice platform designed to automate expense tracking from receipts and UPI payment screenshots.
-
-### Monorepo Services
-- **`expense-core-api` (Java Gateway & Core):**
-  - **Runtime & Language:** Java 25
-  - **Framework:** Spring Boot 4.1.2
-  - **Build Tool:** Maven (`mvnw` / `mvnw.cmd`)
-  - **Data & Persistence:** Spring Data JPA / Hibernate, Neon PostgreSQL (production), H2 Database (local/dev)
-  - **Security & Network:** Spring Security, OAuth2 Resource Server (JWT verification), Spring `RestClient`
-  - **Testing:** JUnit 5, Mockito, Spring Boot Test (`@DataJpaTest`, `@RestClientTest`)
-- **`expense-vision-service` (Python AI Microservice):**
-  - **Runtime & Language:** Python 3.12+
-  - **Framework:** FastAPI, Uvicorn
-  - **Dependency Manager:** `uv` (`pyproject.toml`, `uv.lock`)
-  - **Data Contracts:** Pydantic v2, Pydantic Settings
-  - **Computer Vision & AI:** OpenCV (`opencv-python`), Tesseract OCR (`pytesseract`), Google GenAI SDK (`google-genai` for Gemini multimodal)
-  - **Code Quality & Testing:** Ruff (target py312, line length 88), Pytest, pytest-cov (threshold: >=80%)
-- **Roadmap Frontend Modules:**
-  - `expense-web-ui`: React + Vite + TypeScript
-  - `expense-mobile-app`: React Native Android App
+> **Purpose:** Single architectural and technical reference for `expense-vision-ai`, updated before every commit. Read this together with any uncommitted changes (`git status` / `git diff`) so agents can understand the codebase, wire contracts, and design features without scanning the repository or reading all source files.
+> **Companion Docs:** [AGENTS.md](../AGENTS.md) (always-loaded session rules & commands) | [.ai/rules/test-rules.md](rules/test-rules.md) | [.ai/rules/doc-rules.md](rules/doc-rules.md)
 
 ---
 
-## 2. Monorepo Directory Map
+## 1. Monorepo Status & Modules
+
+| Module | Status | Stack | Role |
+| :--- | :--- | :--- | :--- |
+| `expense-vision-service/` | **Implemented** | Python `>=3.12`, FastAPI, Uvicorn, Pydantic v2, `uv`, OpenCV, Tesseract OCR, `google-genai`, Ruff, Pytest | AI worker & Gatekeeper microservice validating receipt/UPI images and extracting structured JSON |
+| `expense-core-api/` | **Planned / Uninitialized** *(prior prototype removed ahead of clean scaffolding)* | Java `25`, Spring Boot `4.x`, Maven Wrapper, Spring Data JPA, Spring Security (OAuth2 JWT), Neon PostgreSQL / H2, Cloudinary, `RestClient` | API gateway, auth, blob upload orchestration, ledger persistence, and sync routing to `expense-vision-service` |
+| `expense-web-ui/` | **Planned (Version 1)** | React, Vite, TypeScript | Web dashboard for drag-and-drop receipt upload and editable expense ledger |
+| `expense-mobile-app/` | **Planned (Version 2)** | React Native (Android) | Mobile app with OS Share Target Intent to capture UPI screenshots directly |
+
+---
+
+## 2. Actual Repository Layout
 
 ```text
 expense-vision-ai/
+├── AGENTS.md                           # Auto-loaded agent rules, key paths, and common commands
+├── README.md                           # High-level platform overview and product roadmap
+├── .gitignore                          # Ignores .ai/memory/, .ai/reports/, reports/, data/, /.idea/
+├── .ai/
+│   ├── PROJECT_CONTEXT.md              # This architectural & technical reference
+│   ├── rules/
+│   │   ├── doc-rules.md                # Javadoc & Python docstring standards (author: Yubraj Sahoo)
+│   │   └── test-rules.md               # Unit vs Integration testing tiers & quality gates
+│   ├── memory/                         # Local execution logs (git-ignored; indexed in INDEX.md)
+│   └── reports/                        # Local HTML reports (git-ignored)
 │
-├── .ai/                                # Central AI System (Workflow, Memory, Reports, Rules)
-│   ├── agents/                         # The 3 Streamlined Agent Role Specifications
-│   │   ├── discovery-planner.md        # Agent 1: Discovery & Planning (OpenCode + Gemini 3.8 Low)
-│   │   ├── fullstack-engineer.md       # Agent 2: Full-Stack Engineer (Gemini 4 Hydrogen + Gemini 3.8 Med)
-│   │   └── quality-guardian.md         # Agent 3: Quality Guardian (OpenCode + Codex)
-│   ├── memory/                         # Local execution memory (flat directory, git-ignored)
-│   │   ├── INDEX.md                    # Chronological index of memory logs
-│   │   └── YYYY-MM-DD_<stage>_<topic>.md # Memory logs stored directly in folder
-│   ├── reports/                        # Interactive styled HTML reports (flat directory, git-ignored)
-│   │   └── YYYY-MM-DD_<topic>_<stage>.html # HTML reports compiled directly from memory
-│   ├── rules/                          # Repository-wide engineering & testing rules
-│   │   ├── doc-rules.md                # Javadoc & Python docstring standards (author & current date)
-│   │   └── test-rules.md               # Unit vs Integration test rules, @MockitoBean & >90% gates
-│   ├── PROJECT_CONTEXT.md              # Polyglot architecture, module map & engineering standards
-│   ├── TEMPLATES.md                    # Structured templates for reports, reviews & memory logs
-│   └── report_tool.py                  # HTML report compiler, memory logger & self-verification
+├── expense-vision-service/             # IMPLEMENTED Python 3.12+ FastAPI AI worker
+│   ├── pyproject.toml                  # Dependencies, Ruff (py312, len 88), Pytest + coverage (>=80%)
+│   ├── uv.lock                         # Deterministic uv lockfile
+│   ├── .env.example                    # Environment variable template (local .env is git-ignored)
+│   ├── Dockerfile                      # python:3.12-slim-bookworm + tesseract-ocr + OpenCV libs + uv
+│   ├── .dockerignore
+│   ├── docker-compose.yaml             # Local compose setup (git-ignored via /docker-compose.yaml)
+│   ├── README.md
+│   ├── src/
+│   │   ├── main.py                     # create_app() factory, module-level app, Uvicorn entrypoint
+│   │   ├── config/config.py            # Pydantic BaseSettings (settings singleton) & configure_logging()
+│   │   ├── exceptions/
+│   │   │   ├── custom_exceptions.py    # AppException (500), InvalidImageError (400), ExtractionError (502)
+│   │   │   └── handlers.py             # Global FastAPI exception handlers -> standardized JSON errors
+│   │   ├── router/
+│   │   │   ├── routers.py              # Aggregates actuators_router (/actuators) & api_v1_router (/api/v1)
+│   │   │   ├── actuators/health.py     # GET /actuators/health
+│   │   │   └── v1/expense.py           # POST /api/v1/expense
+│   │   ├── schemas/schemas.py          # ExpenseData Pydantic contract
+│   │   └── services/
+│   │       ├── expense.py              # Payload validation + asyncio.to_thread orchestration
+│   │       ├── gatekeeper.py           # OpenCV grayscale + Tesseract OCR financial keyword filter
+│   │       └── extractor.py            # Google GenAI SDK structured JSON extraction
+│   └── tests/
+│       ├── conftest.py                 # app/client fixtures & --integration opt-in skipping logic
+│       ├── helper/
+│       │   ├── mock_helper.py          # MockHelper / mock_method / mock_generate_content utilities
+│       │   └── resource_utils.py       # Synthetic fixture loaders (bytes / JSON)
+│       ├── resources/
+│       │   ├── images/                 # valid_financial_image.png, invalid_financial_image.png
+│       │   └── json/                   # valid_expense_response.json, non_financial_expense_response.json
+│       ├── unit/                       # Offline unit tests mirroring src/ modules
+│       └── integration/                # Live OCR + Gemini tests (router/ and services/)
 │
-├── GEMINI.md                           # Master AI agent instructions, routing, and review gates
-├── .gitignore                          # Ignores .ai/memory/ and .ai/reports/
-│
-├── expense-core-api/                   # Java 25 + Spring Boot 4.1.2 Service
-│   ├── src/main/java/io/github/yubrajsahoo/expense/expensecoreapi/
-│   │   ├── config/                     # H2, Security, Cloudinary & RestClient configs
-│   │   ├── entity/                     # JPA domain entities and enums (UserEntity, Role)
-│   │   ├── repository/                 # Spring Data JPA repositories (UserRepository)
-│   │   └── ExpenseCoreApiApplication.java
-│   ├── src/main/resources/             # application.yaml, application-dev.yml, application-prod.yml
-│   ├── src/test/java/io/github/yubrajsahoo/expense/expensecoreapi/
-│   │   ├── annotation/                 # @UnitTest and @IntegrationTest meta-annotations
-│   │   ├── unit/                       # @UnitTest suites (>90% code & mutation coverage; @MockitoBean external mocks)
-│   │   └── integration/                # Manual @IntegrationTest suites (no mocks, no coverage gate)
-│   ├── src/test/resources/             # unit-test.properties, integration-test.properties, application-test.yml
-│   ├── pom.xml                         # Maven project, Surefire filter, JaCoCo & PITest config
-│   └── .gitignore
-│
-└── expense-vision-service/             # Python 3.12+ + FastAPI Service
-    ├── src/
-    │   ├── config/                     # Pydantic Settings configuration
-    │   ├── exceptions/                 # Custom exceptions & HTTP exception handlers
-    │   ├── router/                     # API routers (v1 endpoints, actuator health checks)
-    │   ├── schemas/                    # Pydantic input/output schemas (ExpenseData)
-    │   ├── security/                   # HMAC auth, rate limiting, image validators
-    │   └── services/                   # Gatekeeper (OpenCV/OCR) and Extractor (Gemini LLM)
-    ├── tests/
-    │   ├── unit/                       # Deterministic in-memory unit tests (no network/OCR binaries)
-    │   ├── integration/                # Opt-in external integration tests (marked with @pytest.mark.integration)
-    │   └── helper/                     # Test fixtures and utilities
-    ├── pyproject.toml                  # UV project configuration, Ruff and Pytest settings
-    └── .gitignore
+├── expense-core-api/                   # PLANNED (not yet on disk) - Java 25 + Spring Boot 4.x
+├── expense-web-ui/                     # PLANNED (not yet on disk) - React + Vite + TypeScript
+└── expense-mobile-app/                 # PLANNED (not yet on disk) - React Native Android
 ```
 
 ---
 
-## 3. Core Engineering & Coding Rules
+## 3. End-to-End Architecture & Request Flow
 
-### A. Universal Monorepo Principles
-1. **Layered Separation of Concerns:**
-   - Controllers/Routers: Only handle HTTP deserialization, validation, and response status mapping. Delegate domain logic to services.
-   - Services: Implement domain logic, orchestration, and transactions. Keep services decoupled from transport protocols.
-   - Data & External Clients: Encapsulate data stores and external HTTP integrations (RestClient, Gemini, Cloudinary) behind injectable boundaries.
-2. **Environment & Configuration Hygiene:**
-   - Source all configuration values through settings layers (`application.yaml` / Pydantic `BaseSettings`). Never hard-code credentials or endpoints.
-3. **Graceful Error Handling:**
-   - Anticipate and handle malformed input and dependency outages explicitly with typed domain exceptions and standard HTTP status codes (400, 401, 403, 404, 422, 502).
-   - Never leak internal stack traces, DB queries, or credentials in client error responses or logs.
-4. **Minimal Scoped Changes:**
-   - Keep changes tightly scoped to the current approved plan. Do not perform unrelated refactoring.
-5. **Documentation Comments & Attribution:**
-   - Follow [`.ai/rules/doc-rules.md`](.ai/rules/doc-rules.md) for all newly created or modified files: include proper doc comments with author `Yubraj Sahoo` and the current date (`YYYY-MM-DD`).
+### A. Current Standalone Pipeline (`expense-vision-service`)
 
-### B. Java (`expense-core-api`) Conventions
-1. **Dependency Injection:** Use constructor-based injection for all components. Never use `@Autowired` on private fields.
-2. **Data Transfer:** Prefer Java 25 records for immutable DTOs and value carriers across layers.
-3. **JPA & Transactions:**
-   - Always define explicit `@Column` names, indexes, and constraints.
-   - Avoid eager fetching on relationships (prevent N+1 queries); use join fetches or entity graphs where appropriate.
-   - Encapsulate write operations within `@Transactional(rollbackFor = Exception.class)`.
-4. **Outbound Calls (`RestClient`):**
-   - Inter-service calls to `expense-vision-service` must use configured `RestClient` beans with explicit connect and read timeouts.
-   - Translate downstream HTTP 4xx/5xx responses into meaningful domain exceptions.
-5. **Validation:** Enforce Jakarta Bean Validation (`@NotNull`, `@NotBlank`, `@Positive`, etc.) on all incoming DTO requests in controllers using `@Valid`.
-6. **Javadoc:** Document all classes, interfaces, records, enums, annotations, and public/protected methods with `@author Yubraj Sahoo`, `@since YYYY-MM-DD`, and `@param`/`@return`/`@throws` tags per `.ai/rules/doc-rules.md`.
+```text
+Client
+  │  POST /api/v1/expense (multipart/form-data: image)
+  ▼
+router/v1/expense.py
+  │  await services.expense.extract_expense_data(image)
+  ▼
+services/expense.py
+  ├─ 1. Check file.content_type ∈ {image/png, image/jpeg, image/jpg, image/webp} ──► 400 InvalidImageError
+  ├─ 2. Read bytes; reject empty or > settings.max_file_size_bytes (10 MB)     ──► 400 InvalidImageError
+  ├─ 3. Offload via asyncio.to_thread -> gatekeeper.is_valid_financial_image()
+  │     ├─ Decode with cv2.imdecode -> BGR2GRAY -> pytesseract (--psm 11)
+  │     └─ No financial keyword match (or decode/OCR failure) ──► 200 OK ExpenseData(is_financial=False)
+  └─ 4. Offload via asyncio.to_thread -> extractor.extract_expense_data()
+        ├─ Gemini generate_content(response_mime_type="application/json", response_schema=ExpenseData)
+        ├─ Validate with ExpenseData.model_validate_json(...)
+        └─ Empty response / upstream exception ──► 502 ExtractionError
+```
 
-### C. Python (`expense-vision-service`) Conventions
-1. **Typing & Schemas:** Type annotate all function arguments, return types, and class attributes. Enforce strict Pydantic v2 schemas.
-2. **Deterministic Startup:** Never make outbound network requests or execute heavy disk/OCR operations during module import or application initialization.
-3. **Dependency Isolation:** External dependencies (Gemini SDK, OpenCV, `pytesseract`) must be accessed through service abstractions or injected dependencies.
-4. **Code Quality:** Ensure all code conforms to Ruff settings: `uv run ruff check` and `uv run ruff format` (88-char limit, target `py312`).
-5. **Docstrings:** Include module docstrings (`Author: Yubraj Sahoo`, `Date: YYYY-MM-DD`) and Google-style docstrings (`Args:`, `Returns:`, `Raises:`) on classes and functions per `.ai/rules/doc-rules.md`.
+### B. Target Platform Flow (Once `expense-core-api` & Clients Exist)
 
----
-
-## 4. Testing Rules & Test Isolation
-All testing MUST follow [`.ai/rules/test-rules.md`](.ai/rules/test-rules.md):
-
-### A. Java Service Testing (`expense-core-api`)
-- **Unit Tests (`unit.*` package, `@UnitTest`):** Uses `unit-test.properties` and runs in every environment (`.\mvnw.cmd test` / `./mvnw test`). Mock **only external services & DBs** using `@MockitoBean` (`org.springframework.test.context.bean.override.mockito.MockitoBean`) or Mockito. Must achieve **> 90% code coverage** (JaCoCo) and **> 90% mutation coverage** (PITest) verified via `.\mvnw.cmd verify`.
-- **Integration Tests (`integration.*` package, `@IntegrationTest`):** Uses `integration-test.properties` and `@Tag("integration")` with **no mocking** and no coverage requirement. Excluded by default in `pom.xml`; run manually via `.\mvnw.cmd test -Pintegration`.
-
-### B. Python Vision Service Testing (`expense-vision-service`)
-- **Unit Tests (`tests/unit/`):**
-  - Verify logic in isolation. Must run offline without Tesseract binary or network access.
-  - Mock external boundaries (`pytesseract.image_to_string`, Gemini calls).
-  - Command: `uv run pytest tests/unit` (target > 90% coverage & mutation rigor per `.ai/rules/test-rules.md`).
-- **Integration Tests (`tests/integration/`):**
-  - Exercise real external dependencies without mocks, decorated with `@pytest.mark.integration`.
-  - Manual opt-in only: `$env:RUN_INTEGRATION_TESTS="1"; uv run pytest -m integration tests/integration` (PowerShell).
+```text
+expense-web-ui / expense-mobile-app
+  │  HTTPS + JWT Bearer Token (multipart image upload)
+  ▼
+expense-core-api (Spring Boot Gateway)
+  ├─ 1. Spring Security OAuth2 Resource Server validates JWT & user identity
+  ├─ 2. Upload/store receipt image in Cloudinary (sanitized filenames)
+  ├─ 3. Call expense-vision-service POST /api/v1/expense via RestClient (with timeouts)
+  ├─ 4. Map ExpenseData -> JPA Entity (MapStruct) & persist in Neon PostgreSQL (H2 in dev)
+  └─ 5. Return Java record DTO (or RFC 7807 / ProblemDetail error) to client
+```
 
 ---
 
-## 5. Security & Financial Privacy Rules
-1. **Credentials & Secrets Protection:**
-   - Never commit API keys, database passwords, JWT signing keys, HMAC secrets, or Cloudinary credentials.
-   - Scan every diff to verify no private tokens or real customer data are committed.
-2. **Financial Data & PII Protection:**
-   - Do not log extracted receipt contents, UPI transaction IDs, customer names, or phone numbers in plaintext logs.
-   - Use anonymized/synthetic test fixtures only. Never commit real customer receipts or bank screenshots.
-3. **Input Validation & File Security:**
-   - Enforce content-type inspection and magic byte checking on all uploaded images (`image/jpeg`, `image/png`, `image/webp`).
-   - Limit file sizes explicitly (configured default: 10MB).
-   - Sanitize original file names before saving to storage to prevent path traversal attacks.
+## 4. `expense-vision-service` Technical Reference (Implemented)
+
+### A. API Endpoints & Contracts
+
+1. **Health Check — `GET /actuators/health`**
+   - Response `200 OK`:
+     ```json
+     { "name": "expense-vision-service", "status": "healthy" }
+     ```
+   - OpenAPI docs served by FastAPI at `/docs`, `/redoc`, and `/openapi.json`.
+
+2. **Extract Expense — `POST /api/v1/expense`**
+   - Request: `multipart/form-data` with required field `image: UploadFile`.
+   - Allowed MIME types (`_ALLOWED_CONTENT_TYPES`): `image/png`, `image/jpeg`, `image/jpg`, `image/webp`.
+   - Response `200 OK` (`ExpenseData` in `src/schemas/schemas.py`):
+     | Field | Type | Default | Notes |
+     | :--- | :--- | :--- | :--- |
+     | `is_financial` | `bool` | *required* | `false` when Gatekeeper rejects image (all other fields `null`, Gemini skipped) |
+     | `merchant_name` | `str \| None` | `None` | Merchant or recipient name |
+     | `amount` | `float \| None` | `None` | Total transaction or receipt amount |
+     | `date` | `str \| None` | `None` | ISO date string (`YYYY-MM-DD`) |
+     | `payment_method` | `str \| None` | `None` | e.g., `UPI`, `Card`, `Cash` |
+     | `utr_number` | `str \| None` | `None` | UPI Unique Transaction Reference, if present |
+
+3. **Error Envelope (`src/exceptions/handlers.py` & `custom_exceptions.py`)**
+   - Standardized JSON body for `AppException` and unhandled errors:
+     ```json
+     { "error": "<ErrorName>", "message": "<message>", "path": "<request.url.path>" }
+     ```
+   - Status mappings:
+     - `400 Bad Request` (`InvalidImageError`): unsupported `content_type`, empty file, or size exceeding `max_file_size_bytes`.
+     - `422 Unprocessable Entity`: FastAPI request validation failure (e.g., missing `image` field).
+     - `502 Bad Gateway` (`ExtractionError`): Gemini returns empty text or raises an upstream/validation error inside `services.expense.extract_expense_data`.
+     - `500 Internal Server Error` (`InternalServerError`): uncaught `Exception` -> `"An unexpected error occurred."` (no stack trace exposed).
+
+### B. Configuration & Environment (`src/config/config.py` & `.env.example`)
+
+`Settings(BaseSettings)` reads from environment variables and `.env` (`utf-8`):
+
+| Env Var | Field | Type | Default (`Settings`) | Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| `GEMINI_API_KEY` | `gemini_api_key` | `str` | *Required* | No default; missing value fails `Settings()` instantiation |
+| `GEMINI_MODEL` | `gemini_model` | `str` | `"gemini-3.8-flash"` | Passed to `genai.Client.models.generate_content` |
+| `HOST` | `host` | `str` | `"0.0.0.0"` | `.env.example` overrides to `127.0.0.1` for local dev |
+| `PORT` | `port` | `int` | `8000` | Server port |
+| `RELOAD` | `reload` | `bool` | `True` | `Dockerfile` & `docker-compose.yaml` override to `false` |
+| `MAX_FILE_SIZE_MB` | `max_file_size_mb` | `int` | `10` | `settings.max_file_size_bytes` = `max_file_size_mb * 1024 * 1024` |
+
+### C. Dependencies, Tooling & Implementation Gotchas
+
+- **Runtime Dependencies (`pyproject.toml`):** `fastapi>=0.163.1`, `uvicorn>=0.54.0`, `pydantic>=2.14.3`, `pydantic-settings>=2.16.3`, `google-genai>=3.3.0`, `opencv-python>=5.0.0.93`, `pytesseract>=0.3.13`, `python-multipart>=0.0.34`.
+- **Dev Dependencies:** `pytest>=9.2.0`, `pytest-cov>=7.1.0`, `ruff>=0.17.5`.
+- **Import Path Convention:** `pyproject.toml` sets `pythonpath = ["src"]`, so application modules import without the `src.` prefix (e.g., `from config.config import settings`, `from schemas.schemas import ExpenseData`, `import services.expense`). Run app with `--app-dir src` (`uv run python -m uvicorn main:app --app-dir src ...`).
+- **Module-Import Instantiation:** `config.config` creates `settings = Settings()` at import time, and `services.extractor` creates `_client = genai.Client(api_key=settings.gemini_api_key)` at import time. Tests/commands importing these modules require `GEMINI_API_KEY` in `.env` or environment (unless `Settings(_env_file=None)` is constructed explicitly in isolated config tests).
+- **Gatekeeper Details (`services/gatekeeper.py`):** Uses `cv2.imdecode` -> grayscale -> `pytesseract.image_to_string(..., config="--psm 11")` -> lowercase regex `r"₹|\b(?:rs|inr|upi|total|amount|paid|sent|transaction)\b"`. Catches exceptions internally and returns `False` on invalid/undecodable payloads or missing Tesseract binary.
+- **Validation Gap to Keep in Mind:** Currently checks HTTP `file.content_type` + size + `cv2.imdecode`; explicit magic-byte signature validation and filename sanitization (when/if storing uploads) are target security enhancements.
+- **Docker Runtime (`Dockerfile`):** `python:3.12-slim-bookworm` installing `tesseract-ocr`, `tesseract-ocr-eng`, `libgl1`, `libglib2.0-0`, `libgomp1`; runs `uv sync --frozen --no-dev --no-install-project` as non-root user `app`, healthchecks `/actuators/health`.
+- **Testing & Coverage (`pyproject.toml` & `tests/conftest.py`):**
+  - Default `pytest` `addopts`: `-v --cov=src --cov-branch --cov-report=term-missing --cov-report=html --cov-fail-under=80`.
+  - `tests/conftest.py` skips `tests/integration/` and `@pytest.mark.integration` by default; pass `--integration` (`uv run pytest --integration`) to run live OCR + Gemini tests.
+  - Project target coverage in `.ai/rules/test-rules.md` is `> 90%` (while `pyproject.toml` enforces `>= 80%` fail-under).
+
+---
+
+## 5. Planned Modules Blueprint (Target Design)
+
+### A. `expense-core-api` (Java 25 + Spring Boot 4.x)
+
+- **Base Package & Build:** `io.github.yubrajsahoo.expense.expensecoreapi`, Maven Wrapper (`mvnw` / `mvnw.cmd`).
+- **Data & Persistence:** Spring Data JPA / Hibernate; Neon PostgreSQL in production (`prod`), H2 database in local dev/test (`dev`, `unit-test`, `integration-test`).
+  - Define explicit `@Column` names, constraints, and indexes.
+  - Prefer lazy fetching on associations; use join fetches or entity graphs to avoid N+1 queries.
+  - Wrap write service methods in `@Transactional(rollbackFor = Exception.class)`.
+- **Security & Integrations:**
+  - Spring Security + OAuth2 Resource Server (JWT verification).
+  - Cloudinary SDK for temporary/receipt image storage (sanitize filenames; never trust raw `OriginalFilename`).
+  - Configured Spring `RestClient` bean with explicit connect/read timeouts calling `expense-vision-service` (`POST /api/v1/expense`), translating HTTP 4xx/5xx into domain exceptions.
+  - MapStruct for clean `@Entity` <-> Java `record` DTO conversion; never expose JPA entities in controllers.
+- **Spring Conventions:**
+  - Constructor injection only (`private final` fields; never field `@Autowired`).
+  - Jakarta Bean Validation (`@Valid`, `@NotNull`, `@NotBlank`, `@Positive`, etc.) on controller request DTOs.
+  - Centralized `@RestControllerAdvice` error handling without leaking stack traces, SQL, or customer PII.
+- **Planned Testing Layout (per `.ai/rules/test-rules.md`):**
+  - `@UnitTest` (`unit.*` package, `unit-test.properties`, `@MockitoBean` for external DB/HTTP boundaries only): runs via `.\mvnw.cmd test`; verified with `> 90%` JaCoCo + PITest gates via `.\mvnw.cmd verify`.
+  - `@IntegrationTest` (`integration.*` package, `integration-test.properties`, `@Tag("integration")`, zero mocking): excluded from default builds; run manually via `.\mvnw.cmd test -Pintegration`.
+
+### B. Planned Frontends
+
+- **`expense-web-ui` (Version 1):** React + Vite + TypeScript; drag-and-drop receipt/screenshot upload and editable expense data table backed by `expense-core-api`.
+- **`expense-mobile-app` (Version 2):** React Native Android app implementing native OS Share Target Intent so UPI payment screenshots can be shared directly to `expense-core-api`.
+
+---
+
+## 6. Cross-Cutting Standards & Commands Summary
+
+- **Layering:** `Router/Controller` (HTTP, validation, status mapping) -> `Service` (orchestration, transactions, business rules) -> `Data/External Clients` (JPA, `RestClient`, Gemini, Tesseract, OpenCV, Cloudinary).
+- **Secrets & Financial Privacy:** Never commit or log API keys (`GEMINI_API_KEY`), DB/JWT/Cloudinary credentials, extracted receipt contents, UTR numbers, or real customer PII. Use synthetic fixtures only.
+- **Upload Security:** Enforce MIME allowlists, magic-byte inspection (target for any storage/gateway layer), explicit size bounds (`10 MB` default), and sanitized storage filenames.
+- **Attribution & Docstrings:** All new/modified source and test files must follow [.ai/rules/doc-rules.md](rules/doc-rules.md) (`Author: Yubraj Sahoo` / `@author Yubraj Sahoo`, ISO `YYYY-MM-DD`).
+- **Verification Commands:**
+  - Python (`expense-vision-service/`):
+    - Lint & format: `uv run ruff check .` | `uv run ruff format .`
+    - Unit tests (offline): `uv run pytest` (or `uv run pytest tests/unit`)
+    - Integration tests (live OCR + Gemini): `uv run pytest --integration`
+  - Java (`expense-core-api/`, once scaffolded):
+    - Unit tests & coverage/mutation gates: `.\mvnw.cmd verify` (macOS/Linux: `./mvnw verify`)
+    - Integration tests: `.\mvnw.cmd test -Pintegration` (macOS/Linux: `./mvnw test -Pintegration`)
