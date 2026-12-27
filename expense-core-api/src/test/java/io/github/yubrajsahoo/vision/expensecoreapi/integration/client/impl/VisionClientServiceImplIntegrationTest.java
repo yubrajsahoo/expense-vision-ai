@@ -39,6 +39,9 @@ class VisionClientServiceImplIntegrationTest {
     @Autowired
     private VisionClientService visionClientService;
 
+    /**
+     * Verifies that a valid financial image returns extracted data and saves the JSON output.
+     */
     @Test
     void processExpenseImageWithValidFinancialImageSavesResponseJson() {
         MockMultipartFile file = DataBuilder.readImageFromPath(
@@ -56,6 +59,9 @@ class VisionClientServiceImplIntegrationTest {
         assertThat(Files.exists(outputFile)).isTrue();
     }
 
+    /**
+     * Verifies that a non-financial image returns {@code isFinancial=false} and saves the JSON output.
+     */
     @Test
     void processExpenseImageWithNonFinancialImageSavesResponseJson() {
         MockMultipartFile file = DataBuilder.readImageFromPath(
@@ -71,6 +77,10 @@ class VisionClientServiceImplIntegrationTest {
         assertThat(Files.exists(outputFile)).isTrue();
     }
 
+    /**
+     * Verifies that an unsupported content type throws {@link VisionServiceException} with HTTP 400
+     * and writes the error payload to JSON.
+     */
     @Test
     void processExpenseImageWithUnsupportedContentTypeThrowsVisionServiceException() {
         MockMultipartFile file = DataBuilder.readImage(

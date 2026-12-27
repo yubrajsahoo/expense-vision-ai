@@ -34,6 +34,15 @@ public class VisionClientServiceImpl implements VisionClientService {
 
     private final RestClient visionRestClient;
 
+    /**
+     * Forwards the uploaded image as a multipart form request to
+     * {@code POST /api/v1/expense} on {@code expense-vision-service}.
+     *
+     * @param image uploaded image file to send as the {@code image} multipart part
+     * @return parsed {@link VisionExpenseResponse} returned by the vision service
+     * @throws VisionServiceException if the vision service returns an empty body,
+     *                                an error HTTP status, or a transport failure occurs
+     */
     @Override
     public VisionExpenseResponse processExpenseImage(MultipartFile image) {
         HttpHeaders partHeaders = new HttpHeaders();
@@ -67,6 +76,13 @@ public class VisionClientServiceImpl implements VisionClientService {
         }
     }
 
+    /**
+     * Extracts a safe, human-readable message from a downstream error response body,
+     * falling back to the HTTP status code when the body is missing, unparseable, or blank.
+     *
+     * @param ex HTTP error exception returned by {@link RestClient}
+     * @return extracted error message or a generic status-code fallback message
+     */
     private String extractErrorMessage(RestClientResponseException ex) {
         try {
             VisionErrorResponse errorBody = ex.getResponseBodyAs(VisionErrorResponse.class);

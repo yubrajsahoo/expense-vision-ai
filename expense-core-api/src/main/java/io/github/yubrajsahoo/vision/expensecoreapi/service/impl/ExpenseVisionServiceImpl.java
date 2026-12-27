@@ -31,6 +31,15 @@ public class ExpenseVisionServiceImpl implements ExpenseVisionService {
     private final ExpenseRepository expenseRepository;
     private final ExpenseMapper expenseMapper;
 
+    /**
+     * Validates the uploaded image, forwards it to {@link VisionClientService}, and
+     * saves the mapped {@link io.github.yubrajsahoo.vision.expensecoreapi.entity.Expense}
+     * when the response is marked as financial.
+     *
+     * @param image uploaded receipt or UPI screenshot file
+     * @return structured expense extraction response returned by {@link VisionClientService}
+     * @throws VisionServiceException if image validation fails or the downstream vision call fails
+     */
     @Override
     public VisionExpenseResponse processExpenseImage(MultipartFile image) {
         validateImage(image);
@@ -43,6 +52,13 @@ public class ExpenseVisionServiceImpl implements ExpenseVisionService {
         return response;
     }
 
+    /**
+     * Verifies that the uploaded file is non-empty, declares an allowed image MIME
+     * type, and does not exceed {@link VisionConstants#MAX_FILE_SIZE_BYTES}.
+     *
+     * @param image uploaded multipart file to validate
+     * @throws VisionServiceException with {@code 400 Bad Request} if any constraint is violated
+     */
     private void validateImage(MultipartFile image) {
         if (image == null || image.isEmpty()) {
             throw new VisionServiceException("Image file must not be empty.", HttpStatus.BAD_REQUEST);

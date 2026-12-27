@@ -19,6 +19,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 @UnitTest
 class ExpenseTest {
 
+    /**
+     * Verifies that {@link Expense#onCreate()} initializes {@code createdAt} and
+     * {@code updatedAt} to the same non-null instant.
+     */
     @Test
     void onCreateInitializesCreatedAtAndUpdatedAt() {
         Expense expense = DataBuilder.readJson("expense-entity.json", Expense.class);
@@ -29,6 +33,10 @@ class ExpenseTest {
         assertThat(expense.getUpdatedAt()).isEqualTo(expense.getCreatedAt());
     }
 
+    /**
+     * Verifies that {@link Expense#onUpdate()} advances {@code updatedAt} while
+     * leaving {@code createdAt} unchanged.
+     */
     @Test
     void onUpdateRefreshesUpdatedAtWithoutChangingCreatedAt() {
         Expense expense = DataBuilder.readJson("expense-entity-with-timestamps.json", Expense.class);

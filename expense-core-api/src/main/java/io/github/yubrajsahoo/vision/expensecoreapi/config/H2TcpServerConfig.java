@@ -14,9 +14,9 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 
 /**
- * Starts a localhost-only H2 TCP server in the {@code dev} profile so both the application
- * and external database clients can connect via
- * {@code jdbc:h2:tcp://localhost:<port>/./data/expensedb}.
+ * Starts an H2 TCP server in the {@code dev} profile (rejecting remote connections by
+ * default without {@code -tcpAllowOthers}) so both the application and local database
+ * clients can connect via {@code jdbc:h2:tcp://localhost:<port>/./data/expensedb}.
  *
  * @author Yubraj Sahoo
  * @since 2026-12-27
@@ -29,7 +29,8 @@ public class H2TcpServerConfig {
     private static final String DATA_SOURCE_BEAN = "dataSource";
 
     /**
-     * Creates and manages the H2 TCP server lifecycle bound to localhost only.
+     * Creates and manages the H2 TCP server lifecycle with remote connections disabled
+     * by default (no {@code -tcpAllowOthers} flag).
      *
      * @param port TCP port to listen on (defaults to {@code 9092})
      * @return started H2 TCP {@link Server} instance

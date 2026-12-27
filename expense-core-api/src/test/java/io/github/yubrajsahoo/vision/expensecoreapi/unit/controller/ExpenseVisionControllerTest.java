@@ -45,6 +45,11 @@ class ExpenseVisionControllerTest {
     @MockitoBean
     private ExpenseVisionService expenseVisionService;
 
+    /**
+     * Verifies that a valid upload returns HTTP 200 with the expected snake_case JSON fields.
+     *
+     * @throws Exception if the MockMvc request fails
+     */
     @Test
     void extractExpenseReturnsOkWithStructuredResponse() throws Exception {
         MockMultipartFile file = DataBuilder.readImage(
@@ -65,6 +70,12 @@ class ExpenseVisionControllerTest {
         verify(expenseVisionService).processExpenseImage(any());
     }
 
+    /**
+     * Verifies that omitting the required {@code image} multipart part returns HTTP 400
+     * without invoking the service.
+     *
+     * @throws Exception if the MockMvc request fails
+     */
     @Test
     void extractExpenseReturnsBadRequestWhenImagePartIsMissing() throws Exception {
         mockMvc.perform(multipart(EXTRACT_URL).accept(MediaType.APPLICATION_JSON))
@@ -74,6 +85,12 @@ class ExpenseVisionControllerTest {
         verifyNoInteractions(expenseVisionService);
     }
 
+    /**
+     * Verifies that {@link VisionServiceException} is translated into a {@code ProblemDetail}
+     * preserving the exception status code and message.
+     *
+     * @throws Exception if the MockMvc request fails
+     */
     @Test
     void extractExpenseMapsVisionServiceExceptionToProblemDetail() throws Exception {
         MockMultipartFile file = DataBuilder.readImage(
@@ -86,6 +103,12 @@ class ExpenseVisionControllerTest {
                 .andExpect(jsonPath("$.detail").value("Unsupported image content type."));
     }
 
+    /**
+     * Verifies that {@link MaxUploadSizeExceededException} is mapped to HTTP 413
+     * Content Too Large.
+     *
+     * @throws Exception if the MockMvc request fails
+     */
     @Test
     void extractExpenseMapsMaxUploadSizeExceededToContentTooLarge() throws Exception {
         MockMultipartFile file = DataBuilder.readImage(
@@ -98,6 +121,11 @@ class ExpenseVisionControllerTest {
                 .andExpect(jsonPath("$.detail").value("Image file exceeds maximum allowed size of 10 MB."));
     }
 
+    /**
+     * Verifies that unmapped routes return HTTP 404 with a sanitized {@code ProblemDetail} message.
+     *
+     * @throws Exception if the MockMvc request fails
+     */
     @Test
     void missingResourceMapsNoResourceFoundExceptionToNotFound() throws Exception {
         mockMvc.perform(get("/non-existent-resource").accept(MediaType.APPLICATION_JSON))
@@ -105,6 +133,12 @@ class ExpenseVisionControllerTest {
                 .andExpect(jsonPath("$.detail").value("Requested resource was not found."));
     }
 
+    /**
+     * Verifies that unexpected runtime exceptions return a sanitized HTTP 500 response
+     * without leaking internal error messages.
+     *
+     * @throws Exception if the MockMvc request fails
+     */
     @Test
     void extractExpenseMapsUnexpectedExceptionToSanitizedInternalServerError() throws Exception {
         MockMultipartFile file = DataBuilder.readImage(

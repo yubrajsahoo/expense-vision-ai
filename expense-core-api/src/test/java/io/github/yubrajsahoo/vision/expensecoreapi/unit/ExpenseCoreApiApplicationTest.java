@@ -21,6 +21,10 @@ import static org.mockito.Mockito.mockStatic;
 @UnitTest
 class ExpenseCoreApiApplicationTest {
 
+    /**
+     * Verifies that {@link ExpenseCoreApiApplication} carries {@link SpringBootApplication}
+     * and can be instantiated.
+     */
     @Test
     void shouldBeAnnotatedWithSpringBootApplicationAndInstantiable() {
         SpringBootApplication annotation =
@@ -30,6 +34,10 @@ class ExpenseCoreApiApplicationTest {
         assertThat(new ExpenseCoreApiApplication()).isNotNull();
     }
 
+    /**
+     * Verifies that {@link ExpenseCoreApiApplication#main(String[])} delegates startup
+     * to {@link SpringApplication#run(Class, String...)}.
+     */
     @Test
     void shouldDelegateMainToSpringApplicationRun() {
         String[] args = {"--spring.profiles.active=test"};

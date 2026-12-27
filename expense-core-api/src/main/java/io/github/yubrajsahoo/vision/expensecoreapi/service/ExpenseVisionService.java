@@ -14,13 +14,13 @@ import org.springframework.web.multipart.MultipartFile;
 public interface ExpenseVisionService {
 
     /**
-     * Validates and sanitizes the uploaded image file before delegating extraction
-     * to {@code expense-vision-service}.
+     * Validates uploaded image metadata (non-empty payload, allowed MIME type, and
+     * size limit), delegates extraction to {@code expense-vision-service}, and persists
+     * the mapped expense when {@code isFinancial} is {@code true}.
      *
      * @param image uploaded receipt or UPI screenshot file
      * @return structured expense extraction response
-     * @throws VisionServiceException if validation fails, the file cannot be read,
-     *                                or the downstream vision service call fails
+     * @throws VisionServiceException if validation fails or the downstream vision service call fails
      */
     VisionExpenseResponse processExpenseImage(MultipartFile image);
 }

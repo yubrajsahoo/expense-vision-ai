@@ -46,6 +46,9 @@ class VisionClientServiceImplTest {
     private MockRestServiceServer server;
     private VisionClientService visionClientService;
 
+    /**
+     * Initializes a {@link RestClient} bound to {@link MockRestServiceServer} before each test.
+     */
     @BeforeEach
     void setUp() {
         RestClient.Builder builder = RestClient.builder().baseUrl(BASE_URL);
@@ -53,6 +56,10 @@ class VisionClientServiceImplTest {
         visionClientService = new VisionClientServiceImpl(builder.build());
     }
 
+    /**
+     * Verifies multipart POST formatting, headers, payload bytes, and JSON deserialization
+     * for a financial expense response.
+     */
     @Test
     void processExpenseImagePostsMultipartFileAndReturnsParsedResponse() {
         MultipartFile file = DataBuilder.readImage("sample_receipt.png", "image", MediaType.IMAGE_PNG_VALUE);
@@ -86,6 +93,10 @@ class VisionClientServiceImplTest {
         server.verify();
     }
 
+    /**
+     * Verifies that the explicit part {@code Content-Type} is preserved even when the
+     * uploaded filename has no extension.
+     */
     @Test
     void processExpenseImagePreservesExplicitContentTypeWithoutExtension() {
         MultipartFile file = DataBuilder.readImage("sample_receipt.webp", "image", "receipt_no_ext", "image/webp");
@@ -106,6 +117,10 @@ class VisionClientServiceImplTest {
         server.verify();
     }
 
+    /**
+     * Verifies that an empty 2xx response body throws {@link VisionServiceException}
+     * with HTTP 502 Bad Gateway.
+     */
     @Test
     void processExpenseImageThrowsOnEmptyResponseBody() {
         MultipartFile file = DataBuilder.readImage("sample_receipt.png", "image", MediaType.IMAGE_PNG_VALUE);
@@ -122,6 +137,10 @@ class VisionClientServiceImplTest {
         server.verify();
     }
 
+    /**
+     * Verifies that a structured JSON error body is mapped to {@link VisionServiceException}
+     * preserving its status code and message.
+     */
     @Test
     void processExpenseImageMapsStructuredErrorResponse() {
         MultipartFile file = DataBuilder.readImage("sample_receipt.gif", "image", "image/gif");
@@ -140,6 +159,11 @@ class VisionClientServiceImplTest {
         server.verify();
     }
 
+    /**
+     * Verifies fallback status messaging when the JSON error body has a blank or null message.
+     *
+     * @param errorFixture fixture filename under {@code src/test/resources/json}
+     */
     @ParameterizedTest
     @ValueSource(strings = {
             "vision-error-blank-message.json",
@@ -162,6 +186,9 @@ class VisionClientServiceImplTest {
         server.verify();
     }
 
+    /**
+     * Verifies fallback status messaging when an error response has an empty body.
+     */
     @Test
     void processExpenseImageUsesFallbackMessageWhenErrorBodyIsEmpty() {
         MultipartFile file = DataBuilder.readImage("sample_receipt.png", "image", MediaType.IMAGE_PNG_VALUE);
@@ -180,6 +207,9 @@ class VisionClientServiceImplTest {
         server.verify();
     }
 
+    /**
+     * Verifies fallback status messaging when an error response body is non-JSON plain text.
+     */
     @Test
     void processExpenseImageUsesFallbackMessageWhenErrorBodyIsNotJson() {
         MultipartFile file = DataBuilder.readImage("sample_receipt.png", "image", MediaType.IMAGE_PNG_VALUE);
@@ -198,6 +228,10 @@ class VisionClientServiceImplTest {
         server.verify();
     }
 
+    /**
+     * Verifies that transport failures such as {@link ResourceAccessException} are wrapped
+     * in {@link VisionServiceException} with HTTP 502 Bad Gateway.
+     */
     @Test
     void processExpenseImageWrapsTransportFailureAsBadGateway() {
         MultipartFile file = DataBuilder.readImage("sample_receipt.png", "image", MediaType.IMAGE_PNG_VALUE);

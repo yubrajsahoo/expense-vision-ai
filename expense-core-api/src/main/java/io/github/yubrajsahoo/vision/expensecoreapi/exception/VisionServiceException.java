@@ -13,6 +13,7 @@ import org.springframework.http.HttpStatusCode;
 @Getter
 public class VisionServiceException extends RuntimeException {
 
+    /** HTTP status code associated with this failure. */
     private final HttpStatusCode statusCode;
 
     /**

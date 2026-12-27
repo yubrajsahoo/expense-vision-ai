@@ -49,6 +49,10 @@ class ExpenseVisionServiceImplTest {
     @Autowired
     private ExpenseVisionService expenseVisionService;
 
+    /**
+     * Verifies that a valid financial image (with mixed-case, padded content type)
+     * is forwarded to the client and persisted via {@link ExpenseRepository}.
+     */
     @Test
     void processExpenseImageValidatesForwardsAndPersistsFinancialExpense() {
         MultipartFile uploaded = DataBuilder.readImage("sample_receipt.png", "file", "  IMAGE/PNG  ");
@@ -71,6 +75,10 @@ class ExpenseVisionServiceImplTest {
         assertThat(saved.getUtrNumber()).isEqualTo("123456789012");
     }
 
+    /**
+     * Verifies that a maximum-size non-financial image is returned without interacting
+     * with {@link ExpenseRepository}.
+     */
     @Test
     void processExpenseImageSkipsPersistenceForNonFinancialImage() {
         MultipartFile maxFile = DataBuilder.readImageWithReportedSize(
@@ -86,6 +94,11 @@ class ExpenseVisionServiceImplTest {
         verifyNoInteractions(expenseRepository);
     }
 
+    /**
+     * Verifies that null, empty, blank, or malformed extracted dates are persisted as {@code null}.
+     *
+     * @param fixtureFile JSON fixture filename under {@code src/test/resources/json}
+     */
     @ParameterizedTest
     @ValueSource(strings = {
             "vision-expense-date-null.json",
@@ -105,6 +118,10 @@ class ExpenseVisionServiceImplTest {
         assertThat(captor.getValue().getTransactionDate()).isNull();
     }
 
+    /**
+     * Verifies that null or empty uploads are rejected with HTTP 400 before calling
+     * external boundaries.
+     */
     @Test
     void processExpenseImageRejectsNullOrEmptyFile() {
         MultipartFile emptyFile = DataBuilder.readImage("empty.png", "image", MediaType.IMAGE_PNG_VALUE);
@@ -124,6 +141,11 @@ class ExpenseVisionServiceImplTest {
         verifyNoInteractions(visionClientService, expenseRepository);
     }
 
+    /**
+     * Verifies that null, empty, or whitespace-only content types are rejected with HTTP 400.
+     *
+     * @param contentType invalid content type header value to test
+     */
     @ParameterizedTest
     @NullAndEmptySource
     @ValueSource(strings = {"   "})
@@ -139,6 +161,11 @@ class ExpenseVisionServiceImplTest {
         verifyNoInteractions(visionClientService, expenseRepository);
     }
 
+    /**
+     * Verifies that unsupported MIME content types are rejected with HTTP 400.
+     *
+     * @param contentType unsupported MIME content type to test
+     */
     @ParameterizedTest
     @ValueSource(strings = {"application/pdf", "image/gif", "text/plain"})
     void processExpenseImageRejectsUnsupportedContentType(String contentType) {
@@ -153,6 +180,10 @@ class ExpenseVisionServiceImplTest {
         verifyNoInteractions(visionClientService, expenseRepository);
     }
 
+    /**
+     * Verifies that uploads exceeding {@link VisionConstants#MAX_FILE_SIZE_BYTES} are
+     * rejected with HTTP 400 before calling external boundaries.
+     */
     @Test
     void processExpenseImageRejectsOversizedFile() {
         MultipartFile oversized = DataBuilder.readImageWithReportedSize(

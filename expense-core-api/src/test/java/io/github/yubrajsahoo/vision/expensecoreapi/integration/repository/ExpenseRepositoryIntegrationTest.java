@@ -28,11 +28,18 @@ class ExpenseRepositoryIntegrationTest {
     @Autowired
     private ExpenseRepository expenseRepository;
 
+    /**
+     * Clears persisted expenses before each test to keep repository assertions isolated.
+     */
     @BeforeEach
     void setUp() {
         expenseRepository.deleteAll();
     }
 
+    /**
+     * Verifies that saving and reloading an {@link Expense} generates its UUID, populates
+     * matching audit timestamps, and writes the persisted entity JSON to disk.
+     */
     @Test
     void saveAndFindByIdPersistsExpenseAndPopulatesAuditTimestamps() {
         Expense fixture = DataBuilder.readJson("expense-entity.json", Expense.class);

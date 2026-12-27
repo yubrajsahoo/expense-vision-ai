@@ -41,29 +41,37 @@ import java.util.UUID;
 @Builder
 public class Expense {
 
+    /** Primary key generated as a UUID. */
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     @Column(name = "id", nullable = false, updatable = false)
     private UUID id;
 
+    /** Extracted merchant or recipient name, if identified. */
     @Column(name = "merchant_name", length = 255)
     private String merchantName;
 
+    /** Total transaction amount with precision 12 and scale 2, if identified. */
     @Column(name = "amount", precision = 12, scale = 2)
     private BigDecimal amount;
 
+    /** Transaction date extracted from the receipt or screenshot, if valid. */
     @Column(name = "transaction_date")
     private LocalDate transactionDate;
 
+    /** Payment method used for the transaction (e.g., {@code UPI}, {@code Card}, {@code Cash}). */
     @Column(name = "payment_method", length = 50)
     private String paymentMethod;
 
+    /** Unique Transaction Reference (UTR) identifier for UPI payments, if present. */
     @Column(name = "utr_number", length = 100)
     private String utrNumber;
 
+    /** UTC timestamp when the expense record was initially persisted. */
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    /** UTC timestamp when the expense record was last updated. */
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 

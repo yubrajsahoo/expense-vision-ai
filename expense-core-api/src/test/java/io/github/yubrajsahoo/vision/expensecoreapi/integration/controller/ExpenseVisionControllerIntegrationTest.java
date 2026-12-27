@@ -50,11 +50,20 @@ class ExpenseVisionControllerIntegrationTest {
     @Autowired
     private ExpenseRepository expenseRepository;
 
+    /**
+     * Clears persisted expenses before each test to keep database assertions isolated.
+     */
     @BeforeEach
     void setUp() {
         expenseRepository.deleteAll();
     }
 
+    /**
+     * Verifies that extracting a valid financial image returns HTTP 200, persists one row,
+     * and writes the response JSON to disk.
+     *
+     * @throws Exception if the MockMvc request fails
+     */
     @Test
     void extractExpenseValidFinancialImageReturnsOkAndSavesResponseJson() throws Exception {
         MockMultipartFile file = DataBuilder.readImageFromPath(
@@ -78,6 +87,12 @@ class ExpenseVisionControllerIntegrationTest {
         assertThat(Files.exists(outputFile)).isTrue();
     }
 
+    /**
+     * Verifies that extracting a non-financial image returns HTTP 200 without persisting
+     * a database row and writes the response JSON to disk.
+     *
+     * @throws Exception if the MockMvc request fails
+     */
     @Test
     void extractExpenseNonFinancialImageReturnsOkAndSavesResponseJson() throws Exception {
         MockMultipartFile file = DataBuilder.readImageFromPath(
@@ -99,6 +114,12 @@ class ExpenseVisionControllerIntegrationTest {
         assertThat(Files.exists(outputFile)).isTrue();
     }
 
+    /**
+     * Verifies that omitting the {@code image} multipart part returns HTTP 400 without
+     * persisting data and writes the error JSON to disk.
+     *
+     * @throws Exception if the MockMvc request fails
+     */
     @Test
     void extractExpenseMissingImagePartReturnsBadRequestAndSavesErrorJson() throws Exception {
         MvcResult result = mockMvc.perform(multipart(EXTRACT_URL).accept(MediaType.APPLICATION_JSON))
@@ -113,6 +134,12 @@ class ExpenseVisionControllerIntegrationTest {
         assertThat(Files.exists(outputFile)).isTrue();
     }
 
+    /**
+     * Verifies that uploading an unsupported content type returns HTTP 400 without
+     * persisting data and writes the error JSON to disk.
+     *
+     * @throws Exception if the MockMvc request fails
+     */
     @Test
     void extractExpenseUnsupportedContentTypeReturnsBadRequestAndSavesErrorJson() throws Exception {
         MockMultipartFile file = DataBuilder.readImage(
@@ -130,6 +157,12 @@ class ExpenseVisionControllerIntegrationTest {
         assertThat(Files.exists(outputFile)).isTrue();
     }
 
+    /**
+     * Verifies that uploading an empty image file returns HTTP 400 without persisting
+     * data and writes the error JSON to disk.
+     *
+     * @throws Exception if the MockMvc request fails
+     */
     @Test
     void extractExpenseEmptyImageReturnsBadRequestAndSavesErrorJson() throws Exception {
         MockMultipartFile emptyFile = DataBuilder.readImage(
@@ -147,6 +180,12 @@ class ExpenseVisionControllerIntegrationTest {
         assertThat(Files.exists(outputFile)).isTrue();
     }
 
+    /**
+     * Verifies that requesting an unmapped path returns HTTP 404 with a sanitized
+     * {@code ProblemDetail} body and writes the error JSON to disk.
+     *
+     * @throws Exception if the MockMvc request fails
+     */
     @Test
     void missingResourceReturnsNotFoundAndSavesErrorJson() throws Exception {
         MvcResult result = mockMvc.perform(get("/non-existent-resource").accept(MediaType.APPLICATION_JSON))

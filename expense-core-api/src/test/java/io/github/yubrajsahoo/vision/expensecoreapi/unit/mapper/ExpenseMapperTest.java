@@ -27,11 +27,18 @@ class ExpenseMapperTest {
 
     private final ExpenseMapper expenseMapper = Mappers.getMapper(ExpenseMapper.class);
 
+    /**
+     * Verifies that {@link ExpenseMapper#toEntity} returns {@code null} when given {@code null}.
+     */
     @Test
     void toEntityReturnsNullWhenResponseIsNull() {
         assertThat(expenseMapper.toEntity(null)).isNull();
     }
 
+    /**
+     * Verifies that all domain fields map cleanly (including padded ISO dates) while
+     * generated ID and audit timestamp fields remain ignored.
+     */
     @Test
     void toEntityMapsAllFieldsAndIgnoresAuditAndIdFields() {
         VisionExpenseResponse response = DataBuilder.readJson(
@@ -49,6 +56,12 @@ class ExpenseMapperTest {
         assertThat(entity.getUtrNumber()).isEqualTo("123456789012");
     }
 
+    /**
+     * Verifies that null, empty, blank, or malformed date strings map to a {@code null}
+     * {@code transactionDate}.
+     *
+     * @param fixtureFile JSON fixture filename under {@code src/test/resources/json}
+     */
     @ParameterizedTest
     @ValueSource(strings = {
             "vision-expense-date-null.json",

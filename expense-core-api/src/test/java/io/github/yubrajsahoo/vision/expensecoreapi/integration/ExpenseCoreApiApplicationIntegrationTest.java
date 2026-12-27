@@ -22,6 +22,11 @@ class ExpenseCoreApiApplicationIntegrationTest {
     @Autowired
     private DataSource dataSource;
 
+    /**
+     * Verifies that the Spring context starts and opens a valid H2 database connection.
+     *
+     * @throws SQLException if obtaining or inspecting the database connection fails
+     */
     @Test
     void contextLoads() throws SQLException {
         try (Connection connection = dataSource.getConnection()) {

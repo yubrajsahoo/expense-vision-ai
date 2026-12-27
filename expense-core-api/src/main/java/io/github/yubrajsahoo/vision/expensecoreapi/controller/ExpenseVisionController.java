@@ -32,7 +32,7 @@ public class ExpenseVisionController {
      * Accepts a receipt or UPI screenshot upload, delegates validation, extraction,
      * and persistence to {@link ExpenseVisionService}, and returns the extracted data.
      *
-     * @param image uploaded image file ({@code image/png}, {@code image/jpeg}, {@code image/webp})
+     * @param image uploaded image file ({@code image/png}, {@code image/jpeg}, {@code image/jpg}, or {@code image/webp})
      * @return {@code 200 OK} containing the structured {@link VisionExpenseResponse}
      */
     @Operation(summary = "Extract expense data from a receipt or UPI screenshot")

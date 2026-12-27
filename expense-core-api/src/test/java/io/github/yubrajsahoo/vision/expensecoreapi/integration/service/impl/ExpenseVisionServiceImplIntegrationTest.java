@@ -49,11 +49,18 @@ class ExpenseVisionServiceImplIntegrationTest {
     @Autowired
     private ExpenseRepository expenseRepository;
 
+    /**
+     * Clears persisted expenses before each test to keep service assertions isolated.
+     */
     @BeforeEach
     void setUp() {
         expenseRepository.deleteAll();
     }
 
+    /**
+     * Verifies the full flow of validation, live extraction, mapping, and persistence
+     * for a valid financial image.
+     */
     @Test
     void processExpenseImageValidatesCallsVisionAndPersistsFinancialExpense() {
         MockMultipartFile file = DataBuilder.readImageFromPath(
@@ -80,6 +87,9 @@ class ExpenseVisionServiceImplIntegrationTest {
         assertThat(Files.exists(entityFile)).isTrue();
     }
 
+    /**
+     * Verifies that a non-financial image is returned without persisting an {@link Expense}.
+     */
     @Test
     void processExpenseImageSkipsPersistenceForNonFinancialImage() {
         MockMultipartFile file = DataBuilder.readImageFromPath(
@@ -96,6 +106,9 @@ class ExpenseVisionServiceImplIntegrationTest {
         assertThat(Files.exists(outputFile)).isTrue();
     }
 
+    /**
+     * Verifies that an empty image upload fails validation with HTTP 400 and persists nothing.
+     */
     @Test
     void processExpenseImageRejectsEmptyFileWithoutCallingVisionOrPersisting() {
         MultipartFile emptyFile = DataBuilder.readImage("empty.png", VisionConstants.IMAGE_PART_NAME, MediaType.IMAGE_PNG_VALUE);
@@ -109,6 +122,11 @@ class ExpenseVisionServiceImplIntegrationTest {
         assertThat(expenseRepository.count()).isZero();
     }
 
+    /**
+     * Verifies that null, empty, or whitespace-only content types fail with HTTP 400.
+     *
+     * @param contentType invalid content type header value to test
+     */
     @ParameterizedTest
     @NullAndEmptySource
     @ValueSource(strings = {"   "})
@@ -124,6 +142,11 @@ class ExpenseVisionServiceImplIntegrationTest {
         assertThat(expenseRepository.count()).isZero();
     }
 
+    /**
+     * Verifies that disallowed MIME content types fail validation with HTTP 400.
+     *
+     * @param contentType unsupported MIME content type to test
+     */
     @ParameterizedTest
     @ValueSource(strings = {"application/pdf", "image/gif", "text/plain"})
     void processExpenseImageRejectsUnsupportedContentType(String contentType) {
