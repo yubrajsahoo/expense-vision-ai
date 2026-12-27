@@ -1,6 +1,7 @@
 package io.github.yubrajsahoo.vision.expensecoreapi.annotation;
 
 import org.junit.jupiter.api.Tag;
+import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
 
@@ -20,6 +21,7 @@ import java.lang.annotation.Target;
 @Retention(RetentionPolicy.RUNTIME)
 @Documented
 @Tag("integration")
+@SpringBootTest
 @ActiveProfiles("integration-test")
 @TestPropertySource(locations = "classpath:integration-test.properties")
 public @interface IntegrationTest {

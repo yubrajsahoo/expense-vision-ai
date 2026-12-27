@@ -1,0 +1,8 @@
+{
+  "is_financial": true,
+  "merchant_name": "Sample Store",
+  "amount": 10,
+  "date": "",
+  "payment_method": "Cash",
+  "utr_number": null
+}

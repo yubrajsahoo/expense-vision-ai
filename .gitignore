@@ -4,3 +4,4 @@
 reports/
 data/
 /.idea/
+/expense-core-api/src/test/resources/output/

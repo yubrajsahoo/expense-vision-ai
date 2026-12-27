@@ -3,7 +3,6 @@ package io.github.yubrajsahoo.vision.expensecoreapi.integration;
 import io.github.yubrajsahoo.vision.expensecoreapi.annotation.IntegrationTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 
 import javax.sql.DataSource;
 import java.sql.Connection;
@@ -18,7 +17,6 @@ import static org.assertj.core.api.Assertions.assertThat;
  * @since 2026-12-17
  */
 @IntegrationTest
-@SpringBootTest
 class ExpenseCoreApiApplicationIntegrationTest {
 
     @Autowired

@@ -1,0 +1,5 @@
+{
+  "error": "InvalidImageError",
+  "message": "Unsupported file type.",
+  "path": "/api/v1/expense"
+}

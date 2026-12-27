@@ -14,3 +14,9 @@ spring:
     multipart:
       max-file-size: ${SERVLET_MAX_FILE_SIZE:10MB}
       max-request-size: ${SERVLET_MAX_REQUEST_SIZE:10MB}
+
+vision:
+  service:
+    base-url: ${VISION_SERVICE_URL:http://localhost:8000}
+    connect-timeout: ${VISION_SERVICE_CONNECT_TIMEOUT:5s}
+    read-timeout: ${VISION_SERVICE_READ_TIMEOUT:30s}
