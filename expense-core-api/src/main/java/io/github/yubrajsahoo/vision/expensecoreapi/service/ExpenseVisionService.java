@@ -1,6 +1,6 @@
 package io.github.yubrajsahoo.vision.expensecoreapi.service;
 
-import io.github.yubrajsahoo.vision.expensecoreapi.dto.VisionExpenseResponse;
+import io.github.yubrajsahoo.vision.expensecoreapi.dto.ExpenseExtractionResponse;
 import io.github.yubrajsahoo.vision.expensecoreapi.exception.VisionServiceException;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -14,13 +14,14 @@ import org.springframework.web.multipart.MultipartFile;
 public interface ExpenseVisionService {
 
     /**
-     * Validates uploaded image metadata (non-empty payload, allowed MIME type, and
-     * size limit), delegates extraction to {@code expense-vision-service}, and persists
+     * Validates the uploaded image (non-empty payload, allowed MIME type, magic-byte
+     * signature, and configured size limit), delegates extraction to
+     * {@code expense-vision-service}, validates extracted field bounds, and persists
      * the mapped expense when {@code isFinancial} is {@code true}.
      *
      * @param image uploaded receipt or UPI screenshot file
-     * @return structured expense extraction response
+     * @return structured expense extraction response including saved metadata when financial
      * @throws VisionServiceException if validation fails or the downstream vision service call fails
      */
-    VisionExpenseResponse processExpenseImage(MultipartFile image);
+    ExpenseExtractionResponse processExpenseImage(MultipartFile image);
 }

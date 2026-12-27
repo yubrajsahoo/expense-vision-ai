@@ -36,8 +36,7 @@
         <jacoco.skip>false</jacoco.skip>
         <pitest.skip>false</pitest.skip>
         <sonar-maven-plugin.version>5.9.0.7382</sonar-maven-plugin.version>
-        <sonar.coverage.jacoco.xmlReportPaths>${project.build.directory}/site/jacoco/jacoco.xml
-        </sonar.coverage.jacoco.xmlReportPaths>
+        <sonar.coverage.jacoco.xmlReportPaths>${project.build.directory}/site/jacoco/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
         <sonar.coverage.exclusions>**/config/**,**/dto/**,**/annotation/**</sonar.coverage.exclusions>
     </properties>
     <dependencies>
@@ -89,6 +88,7 @@
         <dependency>
             <groupId>com.h2database</groupId>
             <artifactId>h2</artifactId>
+            <scope>runtime</scope>
         </dependency>
         <dependency>
             <groupId>org.postgresql</groupId>
@@ -281,8 +281,6 @@
                     <mutationThreshold>90</mutationThreshold>
                     <coverageThreshold>90</coverageThreshold>
                     <timestampedReports>false</timestampedReports>
-                    <!-- Bootstrap ExpenseCoreApiApplication alone yields 0 default mutants; thresholds still apply once domain code exists -->
-                    <failWhenNoMutations>false</failWhenNoMutations>
                 </configuration>
                 <executions>
                     <execution>

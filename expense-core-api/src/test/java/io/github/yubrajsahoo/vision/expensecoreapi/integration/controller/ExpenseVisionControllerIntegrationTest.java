@@ -2,7 +2,7 @@ package io.github.yubrajsahoo.vision.expensecoreapi.integration.controller;
 
 import io.github.yubrajsahoo.vision.expensecoreapi.annotation.IntegrationTest;
 import io.github.yubrajsahoo.vision.expensecoreapi.constants.VisionConstants;
-import io.github.yubrajsahoo.vision.expensecoreapi.dto.VisionExpenseResponse;
+import io.github.yubrajsahoo.vision.expensecoreapi.dto.ExpenseExtractionResponse;
 import io.github.yubrajsahoo.vision.expensecoreapi.helper.DataBuilder;
 import io.github.yubrajsahoo.vision.expensecoreapi.repository.ExpenseRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -41,8 +41,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class ExpenseVisionControllerIntegrationTest {
 
     private static final String EXTRACT_URL = "/api/v1/expenses/extract";
-    private static final Path VISION_IMAGES_DIR =
-            Path.of("..", "expense-vision-service", "tests", "resources", "images");
+    private static final Path VISION_IMAGES_DIR = DataBuilder.visionImagesDir();
 
     @Autowired
     private MockMvc mockMvc;
@@ -77,9 +76,12 @@ class ExpenseVisionControllerIntegrationTest {
                 .andReturn();
 
         String rawJson = result.getResponse().getContentAsString(StandardCharsets.UTF_8);
-        VisionExpenseResponse response = DataBuilder.parseJson(rawJson, VisionExpenseResponse.class);
+        ExpenseExtractionResponse response = DataBuilder.parseJson(rawJson, ExpenseExtractionResponse.class);
         Path outputFile = DataBuilder.writeOutputJson("controller/valid-financial-response.json", rawJson);
 
+        assertThat(response.id()).isNotNull();
+        assertThat(response.createdAt()).isNotNull();
+        assertThat(response.updatedAt()).isNotNull();
         assertThat(response.isFinancial()).isTrue();
         assertThat(response.merchantName()).isNotBlank();
         assertThat(response.amount()).isPositive();
@@ -106,9 +108,12 @@ class ExpenseVisionControllerIntegrationTest {
                 .andReturn();
 
         String rawJson = result.getResponse().getContentAsString(StandardCharsets.UTF_8);
-        VisionExpenseResponse response = DataBuilder.parseJson(rawJson, VisionExpenseResponse.class);
+        ExpenseExtractionResponse response = DataBuilder.parseJson(rawJson, ExpenseExtractionResponse.class);
         Path outputFile = DataBuilder.writeOutputJson("controller/invalid-financial-response.json", rawJson);
 
+        assertThat(response.id()).isNull();
+        assertThat(response.createdAt()).isNull();
+        assertThat(response.updatedAt()).isNull();
         assertThat(response.isFinancial()).isFalse();
         assertThat(expenseRepository.count()).isZero();
         assertThat(Files.exists(outputFile)).isTrue();

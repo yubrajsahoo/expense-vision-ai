@@ -9,6 +9,7 @@ import io.github.yubrajsahoo.vision.expensecoreapi.helper.DataBuilder;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -118,6 +119,71 @@ class VisionClientServiceImplTest {
     }
 
     /**
+     * Verifies that null or blank filenames fall back to a safe extension-matched filename,
+     * traversal paths are stripped to their basename, and MIME parameters are normalized.
+     */
+    @Test
+    void processExpenseImageSanitizesAndDefaultsFilenamesAndNormalizesMimeParameters() {
+        MultipartFile noName = DataBuilder.readImage("sample_receipt.png", "image", "", "image/png; charset=binary");
+        server.expect(requestTo(BASE_URL + "/api/v1/expense"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(request -> assertThat(((MockClientHttpRequest) request).getBodyAsString())
+                        .contains("name=\"image\"; filename=\"upload.png\"")
+                        .contains("Content-Type: image/png"))
+                .andRespond(withSuccess(
+                        DataBuilder.readJson("vision-expense-non-financial.json"),
+                        MediaType.APPLICATION_JSON
+                ));
+        assertThat(visionClientService.processExpenseImage(noName).isFinancial()).isFalse();
+        server.verify();
+
+        server.reset();
+        MultipartFile traversal = DataBuilder.readImage("sample_receipt.png", "image", "../nested\\receipt.png", "image/png");
+        server.expect(requestTo(BASE_URL + "/api/v1/expense"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(request -> assertThat(((MockClientHttpRequest) request).getBodyAsString())
+                        .contains("name=\"image\"; filename=\"receipt.png\""))
+                .andRespond(withSuccess(
+                        DataBuilder.readJson("vision-expense-non-financial.json"),
+                        MediaType.APPLICATION_JSON
+                ));
+        assertThat(visionClientService.processExpenseImage(traversal).isFinancial()).isFalse();
+        server.verify();
+
+        server.reset();
+        MultipartFile slashOnly = DataBuilder.readImage("sample_receipt.gif", "image", "../   ", "image/gif");
+        server.expect(requestTo(BASE_URL + "/api/v1/expense"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(request -> assertThat(((MockClientHttpRequest) request).getBodyAsString())
+                        .contains("name=\"image\"; filename=\"upload.bin\""))
+                .andRespond(withSuccess(
+                        DataBuilder.readJson("vision-expense-non-financial.json"),
+                        MediaType.APPLICATION_JSON
+                ));
+        assertThat(visionClientService.processExpenseImage(slashOnly).isFinancial()).isFalse();
+        server.verify();
+    }
+
+    /**
+     * Verifies that null, empty, blank, or malformed content types fail fast with HTTP 400
+     * instead of throwing {@code IllegalArgumentException} or {@code InvalidMediaTypeException}.
+     *
+     * @param contentType invalid content type header value
+     */
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {"   ", "not-a-valid-type"})
+    void processExpenseImageRejectsBlankOrMalformedContentType(String contentType) {
+        MultipartFile file = DataBuilder.readImage("sample_receipt.png", "image", contentType);
+
+        assertThatThrownBy(() -> visionClientService.processExpenseImage(file))
+                .isInstanceOf(VisionServiceException.class)
+                .extracting(ex -> ((VisionServiceException) ex).getStatusCode())
+                .isEqualTo(HttpStatus.BAD_REQUEST);
+        server.verify();
+    }
+
+    /**
      * Verifies that an empty 2xx response body throws {@link VisionServiceException}
      * with HTTP 502 Bad Gateway.
      */
@@ -160,7 +226,8 @@ class VisionClientServiceImplTest {
     }
 
     /**
-     * Verifies fallback status messaging when the JSON error body has a blank or null message.
+     * Verifies fallback status messaging when a {@code 400 Bad Request} JSON error body
+     * has a blank or null message.
      *
      * @param errorFixture fixture filename under {@code src/test/resources/json}
      */
@@ -174,20 +241,20 @@ class VisionClientServiceImplTest {
 
         server.expect(requestTo(BASE_URL + "/api/v1/expense"))
                 .andExpect(method(HttpMethod.POST))
-                .andRespond(withStatus(HttpStatus.BAD_GATEWAY)
+                .andRespond(withStatus(HttpStatus.BAD_REQUEST)
                         .contentType(MediaType.APPLICATION_JSON)
                         .body(DataBuilder.readJson(errorFixture)));
 
         assertThatThrownBy(() -> visionClientService.processExpenseImage(file))
                 .isInstanceOf(VisionServiceException.class)
-                .hasMessage("Vision service returned HTTP 502.")
+                .hasMessage("Vision service returned HTTP 400.")
                 .extracting(ex -> ((VisionServiceException) ex).getStatusCode())
-                .isEqualTo(HttpStatus.BAD_GATEWAY);
+                .isEqualTo(HttpStatus.BAD_REQUEST);
         server.verify();
     }
 
     /**
-     * Verifies fallback status messaging when an error response has an empty body.
+     * Verifies fallback status messaging when a {@code 400 Bad Request} error response has an empty body.
      */
     @Test
     void processExpenseImageUsesFallbackMessageWhenErrorBodyIsEmpty() {
@@ -195,20 +262,20 @@ class VisionClientServiceImplTest {
 
         server.expect(requestTo(BASE_URL + "/api/v1/expense"))
                 .andExpect(method(HttpMethod.POST))
-                .andRespond(withStatus(HttpStatus.BAD_GATEWAY)
+                .andRespond(withStatus(HttpStatus.BAD_REQUEST)
                         .contentType(MediaType.APPLICATION_JSON)
                         .body(""));
 
         assertThatThrownBy(() -> visionClientService.processExpenseImage(file))
                 .isInstanceOf(VisionServiceException.class)
-                .hasMessage("Vision service returned HTTP 502.")
+                .hasMessage("Vision service returned HTTP 400.")
                 .extracting(ex -> ((VisionServiceException) ex).getStatusCode())
-                .isEqualTo(HttpStatus.BAD_GATEWAY);
+                .isEqualTo(HttpStatus.BAD_REQUEST);
         server.verify();
     }
 
     /**
-     * Verifies fallback status messaging when an error response body is non-JSON plain text.
+     * Verifies fallback status messaging when a {@code 400 Bad Request} error response is non-JSON text.
      */
     @Test
     void processExpenseImageUsesFallbackMessageWhenErrorBodyIsNotJson() {
@@ -216,13 +283,38 @@ class VisionClientServiceImplTest {
 
         server.expect(requestTo(BASE_URL + "/api/v1/expense"))
                 .andExpect(method(HttpMethod.POST))
-                .andRespond(withStatus(HttpStatus.BAD_GATEWAY)
+                .andRespond(withStatus(HttpStatus.BAD_REQUEST)
                         .contentType(MediaType.TEXT_PLAIN)
-                        .body("Bad Gateway"));
+                        .body("Bad Request"));
 
         assertThatThrownBy(() -> visionClientService.processExpenseImage(file))
                 .isInstanceOf(VisionServiceException.class)
-                .hasMessage("Vision service returned HTTP 502.")
+                .hasMessage("Vision service returned HTTP 400.")
+                .extracting(ex -> ((VisionServiceException) ex).getStatusCode())
+                .isEqualTo(HttpStatus.BAD_REQUEST);
+        server.verify();
+    }
+
+    /**
+     * Verifies that non-400 downstream HTTP errors (such as 404, 422, 500, and 502) are mapped
+     * to HTTP 502 Bad Gateway without leaking upstream error message text.
+     *
+     * @param statusCode upstream HTTP error status code
+     */
+    @ParameterizedTest
+    @ValueSource(ints = {404, 422, 500, 502})
+    void processExpenseImageMapsNonBadRequestUpstreamErrorsToBadGateway(int statusCode) {
+        MultipartFile file = DataBuilder.readImage("sample_receipt.png", "image", MediaType.IMAGE_PNG_VALUE);
+
+        server.expect(requestTo(BASE_URL + "/api/v1/expense"))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(withStatus(HttpStatus.valueOf(statusCode))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body("{\"message\":\"internal upstream detail\"}"));
+
+        assertThatThrownBy(() -> visionClientService.processExpenseImage(file))
+                .isInstanceOf(VisionServiceException.class)
+                .hasMessage("Vision service returned HTTP " + statusCode + ".")
                 .extracting(ex -> ((VisionServiceException) ex).getStatusCode())
                 .isEqualTo(HttpStatus.BAD_GATEWAY);
         server.verify();

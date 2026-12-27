@@ -1,10 +1,12 @@
 h2:
   tcp:
     port: ${H2_TCP_PORT:9092}
+    bind-address: ${H2_TCP_BIND_ADDRESS:127.0.0.1}
+    base-dir: ${H2_TCP_BASE_DIR:data}
 
 spring:
   datasource:
-    url: ${H2_URL:jdbc:h2:tcp://localhost:${H2_TCP_PORT:9092}/./data/expensedb;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE}
+    url: ${H2_URL:jdbc:h2:tcp://${H2_TCP_BIND_ADDRESS:127.0.0.1}:${H2_TCP_PORT:9092}/expensedb;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE}
     username: ${H2_USERNAME:yubraj}
     password: ${H2_PASSWORD:123456789}
     driver-class-name: org.h2.Driver

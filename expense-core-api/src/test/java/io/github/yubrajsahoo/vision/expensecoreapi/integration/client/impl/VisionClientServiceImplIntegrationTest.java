@@ -33,8 +33,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @IntegrationTest
 class VisionClientServiceImplIntegrationTest {
 
-    private static final Path VISION_IMAGES_DIR =
-            Path.of("..", "expense-vision-service", "tests", "resources", "images");
+    private static final Path VISION_IMAGES_DIR = DataBuilder.visionImagesDir();
 
     @Autowired
     private VisionClientService visionClientService;

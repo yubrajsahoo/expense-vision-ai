@@ -8,6 +8,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -26,8 +27,45 @@ public class DataBuilder {
 
     private static final String JSON_DIR = "json/";
     private static final String IMAGE_DIR = "image/";
-    private static final Path OUTPUT_DIR = Path.of("src", "test", "resources", "output");
+    private static final Path PROJECT_ROOT = resolveProjectRoot();
+    private static final Path OUTPUT_DIR = PROJECT_ROOT.resolve(Path.of("src", "test", "resources", "output"));
+    private static final Path VISION_IMAGES_DIR = PROJECT_ROOT.getParent()
+            .resolve(Path.of("expense-vision-service", "tests", "resources", "images"))
+            .normalize();
     private static final ObjectMapper OBJECT_MAPPER = JsonMapper.builder().build();
+
+    /**
+     * Resolves the {@code expense-core-api} module root directory from the test classpath
+     * location rather than the JVM working directory.
+     *
+     * @return absolute normalized path to {@code expense-core-api}
+     */
+    private static Path resolveProjectRoot() {
+        try {
+            Path current = Path.of(DataBuilder.class.getProtectionDomain().getCodeSource().getLocation().toURI())
+                    .toAbsolutePath()
+                    .normalize();
+            while (current != null && !Files.exists(current.resolve("pom.xml"))) {
+                current = current.getParent();
+            }
+            if (current != null) {
+                return current;
+            }
+        } catch (URISyntaxException ex) {
+            throw new IllegalStateException("Failed to resolve expense-core-api project root.", ex);
+        }
+        throw new IllegalStateException("Could not locate pom.xml above test classpath.");
+    }
+
+    /**
+     * Returns the absolute path to {@code expense-vision-service/tests/resources/images},
+     * independent of the JVM working directory.
+     *
+     * @return normalized path to the shared integration test image directory
+     */
+    public static Path visionImagesDir() {
+        return VISION_IMAGES_DIR;
+    }
 
     /**
      * Reads a JSON fixture file as raw UTF-8 text from {@code src/test/resources/json}.

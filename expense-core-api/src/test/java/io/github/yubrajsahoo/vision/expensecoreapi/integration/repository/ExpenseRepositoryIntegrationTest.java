@@ -7,12 +7,15 @@ import io.github.yubrajsahoo.vision.expensecoreapi.repository.ExpenseRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 
+import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Integration tests verifying real JPA persistence, UUID generation, and audit
@@ -55,5 +58,20 @@ class ExpenseRepositoryIntegrationTest {
         assertThat(found.get().getMerchantName()).isEqualTo(fixture.getMerchantName());
         assertThat(found.get().getAmount()).isEqualByComparingTo(fixture.getAmount());
         assertThat(Files.exists(outputFile)).isTrue();
+    }
+
+    /**
+     * Verifies that the Flyway {@code chk_expenses_amount_non_negative} check constraint
+     * rejects negative amounts at the database layer.
+     */
+    @Test
+    void saveAndFlushRejectsNegativeAmountViaFlywayCheckConstraint() {
+        Expense negativeExpense = Expense.builder()
+                .merchantName("Refund Test")
+                .amount(new BigDecimal("-1.00"))
+                .build();
+
+        assertThatThrownBy(() -> expenseRepository.saveAndFlush(negativeExpense))
+                .isInstanceOf(DataIntegrityViolationException.class);
     }
 }

@@ -10,7 +10,7 @@
 | Module | Status | Stack | Role |
 | :--- | :--- | :--- | :--- |
 | `expense-vision-service/` | **Implemented** | Python `>=3.12`, FastAPI, Uvicorn, Pydantic v2, `uv`, OpenCV, Tesseract OCR, `google-genai`, Ruff, Pytest | AI worker & Gatekeeper microservice validating receipt/UPI images and extracting structured JSON |
-| `expense-core-api/` | **Initialized (Scaffold + Test/Quality Gates)** | Java `25`, Spring Boot `4.2.0`, Maven Wrapper, WebMVC, Data JPA, Flyway, Validation, Actuator, SpringDoc (`3.2.1`), H2 / PostgreSQL, Lombok, Surefire, JaCoCo (`0.8.16`), PITest (`1.30.2`), Sonar (`5.9.0.7382`) | Core Spring Boot service (bootstrap + test/coverage/mutation/Sonar gates ready; domain features pending) |
+| `expense-core-api/` | **Implemented (Vision Extraction & Persistence)** | Java `25`, Spring Boot `4.2.0`, Maven Wrapper, WebMVC, Data JPA, Flyway, Validation, Actuator, SpringDoc (`3.2.1`), MapStruct (`1.6.3`), H2 / PostgreSQL, Lombok, Surefire, JaCoCo (`0.8.16`), PITest (`1.30.2`), Sonar (`5.9.0.7382`) | Core Spring Boot service orchestrating receipt upload validation, `expense-vision-service` extraction, and persistence |
 | `expense-web-ui/` | **Planned (Version 1)** | React, Vite, TypeScript | Web dashboard for drag-and-drop receipt upload and editable expense ledger |
 | `expense-mobile-app/` | **Planned (Version 2)** | React Native (Android) | Mobile app with OS Share Target Intent to capture UPI screenshots directly |
 
@@ -77,9 +77,11 @@ expense-vision-ai/
 │   │   │   ├── config/{VisionServiceProperties,VisionClientConfig,H2TcpServerConfig}.java
 │   │   │   ├── constants/VisionConstants.java
 │   │   │   ├── controller/ExpenseVisionController.java
-│   │   │   ├── dto/{VisionExpenseResponse,VisionErrorResponse,VisionHealthResponse}.java
+│   │   │   ├── dto/{ExpenseExtractionResponse,VisionExpenseResponse,VisionErrorResponse}.java
 │   │   │   ├── entity/Expense.java
-│   │   │   ├── exception/{VisionServiceException,GlobalExceptionHandler}.java
+│   │   │   ├── exception/
+│   │   │   │   ├── VisionServiceException.java
+│   │   │   │   └── handler/GlobalExceptionHandler.java
 │   │   │   ├── mapper/ExpenseMapper.java
 │   │   │   ├── repository/ExpenseRepository.java
 │   │   │   ├── client/
@@ -94,8 +96,9 @@ expense-vision-ai/
 │   │       ├── application-dev.yml     # H2 file DB (MODE=PostgreSQL), H2 console, show-sql, Flyway, ddl-auto=validate
 │   │       └── application-prod.yml    # Neon PostgreSQL (${DB_URL}), Flyway, ddl-auto=validate, H2/Swagger off
 │   └── src/test/
-│       ├── java/io/github/yubrajsahoo/vision/expensecoreapi/
-│       │   ├── annotation/{UnitTest,IntegrationTest}.java
+│   │   ├── java/io/github/yubrajsahoo/vision/expensecoreapi/
+│   │   │   ├── annotation/{UnitTest,IntegrationTest}.java
+│   │   │   ├── helper/DataBuilder.java
 │       │   ├── unit/
 │       │   │   ├── ExpenseCoreApiApplicationTest.java
 │       │   │   ├── client/impl/VisionClientServiceImplTest.java
@@ -210,7 +213,7 @@ expense-core-api (Spring Boot Gateway)
 - **Import Path Convention:** `pyproject.toml` sets `pythonpath = ["src"]`, so application modules import without the `src.` prefix (e.g., `from config.config import settings`, `from schemas.schemas import ExpenseData`, `import services.expense`). Run app with `--app-dir src` (`uv run python -m uvicorn main:app --app-dir src ...`).
 - **Module-Import Instantiation:** `config.config` creates `settings = Settings()` at import time, and `services.extractor` creates `_client = genai.Client(api_key=settings.gemini_api_key)` at import time. Tests/commands importing these modules require `GEMINI_API_KEY` in `.env` or environment (unless `Settings(_env_file=None)` is constructed explicitly in isolated config tests).
 - **Gatekeeper Details (`services/gatekeeper.py`):** Uses `cv2.imdecode` -> grayscale -> `pytesseract.image_to_string(..., config="--psm 11")` -> lowercase regex `r"₹|\b(?:rs|inr|upi|total|amount|paid|sent|transaction)\b"`. Catches exceptions internally and returns `False` on invalid/undecodable payloads or missing Tesseract binary.
-- **Validation Gap to Keep in Mind:** Currently checks HTTP `file.content_type` + size + `cv2.imdecode`; explicit magic-byte signature validation and filename sanitization (when/if storing uploads) are target security enhancements.
+- **Validation & Persistence Bounds:** `ExpenseData` enforces `max_length` (`255`/`50`/`100` for `merchant_name`, `payment_method`, `utr_number`) and `0 <= amount <= 9999999999.99` matching `expenses` (`NUMERIC(12, 2)`). `expense-vision-service` checks HTTP `file.content_type` + size + `cv2.imdecode`; magic-byte verification and filename sanitization are enforced at the `expense-core-api` boundary.
 - **Docker Runtime (`Dockerfile`):** `python:3.12-slim-bookworm` installing `tesseract-ocr`, `tesseract-ocr-eng`, `libgl1`, `libglib2.0-0`, `libgomp1`; runs `uv sync --frozen --no-dev --no-install-project` as non-root user `app`, healthchecks `/actuators/health`.
 - **Testing & Coverage (`pyproject.toml` & `tests/conftest.py`):**
   - Default `pytest` `addopts`: `-v --cov=src --cov-branch --cov-report=term-missing --cov-report=html --cov-fail-under=80`.
@@ -227,18 +230,20 @@ expense-core-api (Spring Boot Gateway)
 - **Configured Quality & Analysis Plugins (`pom.xml`):**
   - `maven-surefire-plugin`: excludes `@Tag("integration")` and `**/integration/**` by default; `integration` Maven profile (`-Pintegration`) runs only `@Tag("integration")` and skips JaCoCo/PITest.
   - `jacoco-maven-plugin` (`0.8.16`): generates XML/HTML reports (`target/site/jacoco/jacoco.xml`) and enforces `>= 90%` line and branch coverage in `verify` (excluding `**/config/**`, `**/dto/**`, `**/annotation/**`).
-  - `pitest-maven` (`1.30.2`) + `pitest-junit5-plugin` (`1.2.3`): enforces `>= 90%` mutation and coverage thresholds in `verify` against `io.github.yubrajsahoo.vision.expensecoreapi.*` via `*.unit.*` tests (`failWhenNoMutations=false` while only the bootstrap class exists).
+  - `pitest-maven` (`1.30.2`) + `pitest-junit5-plugin` (`1.2.3`): enforces `>= 90%` mutation and coverage thresholds in `verify` against `io.github.yubrajsahoo.vision.expensecoreapi.*` via `*.unit.*` tests.
   - `sonar-maven-plugin` (`5.9.0.7382`): wired to `target/site/jacoco/jacoco.xml` via `sonar.coverage.jacoco.xmlReportPaths` and `sonar.coverage.exclusions`.
-- **Data & Config (`application*.yml`):** Default profile `dev` (`application.yaml` imports `optional:file:.env[.properties]` and sets `spring.jpa.open-in-view=false`). `dev` starts a localhost-only H2 TCP server (`H2TcpServerConfig`, port `${H2_TCP_PORT:9092}`, `-baseDir .`, `-ifNotExists`) before `dataSource`, connects via `${H2_URL:jdbc:h2:tcp://localhost:${H2_TCP_PORT:9092}/./data/expensedb;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE}`, enables `/h2-console`, `flyway.enabled=true`, and `ddl-auto=validate`; `prod` uses Neon PostgreSQL (`${DB_URL}`, `${DB_USERNAME}`, `${DB_PASSWORD}`), `flyway.enabled=true`, `ddl-auto=validate`, and disables H2 console / SpringDoc endpoints.
-- **Vision REST Client (Implemented):**
-  - `VisionServiceProperties` (`vision.service.{base-url,connect-timeout,read-timeout}`, defaults `http://localhost:8000`, `5s`, `30s`) + `VisionClientConfig` (`RestClient` backed by `JdkClientHttpRequestFactory`).
-  - `VisionClientService` interface in `client/` (`processExpenseImage(MultipartFile)`) implemented by `VisionClientServiceImpl` (`client/impl/`) handling only the outbound `POST /api/v1/expense` `RestClient` call (forwarding `image.getResource()` with explicit `Content-Type` header and translating HTTP/empty-body/transport errors into `VisionServiceException`).
-  - `ExpenseVisionService` interface in `service/` (`processExpenseImage(MultipartFile)`) implemented by `ExpenseVisionServiceImpl` (`service/impl/`) validating empty/MIME/10 MB size in `validateImage(...)`, forwarding the same `MultipartFile` directly to `VisionClientService`, and mapping/persisting financial responses via MapStruct `ExpenseMapper` and `ExpenseRepository` (skipping non-financial images; parsing ISO `date` safely).
-  - Persistence (Implemented): `entity/Expense.java` (`expenses` table, `UUID` PK, `NUMERIC(12,2)` `amount`, `DATE` `transaction_date`, indexes on `transaction_date` and `utr_number`, `@PrePersist`/`@PreUpdate` timestamps), `repository/ExpenseRepository.java`, and Flyway migration `db/migration/V1__create_expenses_table.sql`.
-  - Shared constants in `constants/VisionConstants.java` (`EXTRACT_EXPENSE_PATH`, `IMAGE_PART_NAME`, `MAX_FILE_SIZE_BYTES`, `ALLOWED_CONTENT_TYPES`).
-  - DTO records: `VisionExpenseResponse` (`is_financial`, `merchant_name`, `amount` as `BigDecimal`, `date`, `payment_method`, `utr_number`), `VisionErrorResponse`, `VisionHealthResponse`.
-  - Offline unit tests in `ExpenseTest`, `VisionClientServiceImplTest` (`MockRestServiceServer`), and `ExpenseVisionServiceImplTest` (mocking `VisionClientService` and `ExpenseRepository`).
-- **Target Architecture & Persistence (Pending Domain Implementation):** Spring Data JPA / Hibernate entities, Flyway SQL migrations (`db/migration/V1__init_schema.sql`), security, and Cloudinary integration.
+- **Data & Config (`application*.yml`):** Default profile `dev` (`application.yaml` imports `optional:file:.env[.properties]` and sets `spring.jpa.open-in-view=false`). `dev` starts an H2 TCP server (`H2TcpServerConfig`, loading `org.h2.tools.Server` reflectively so `com.h2database:h2` stays in `runtime` scope, bound via `h2.bindAddress=${h2.tcp.bind-address:127.0.0.1}`, port `${H2_TCP_PORT:9092}`, scoped to `${H2_TCP_BASE_DIR:data}`, `-ifNotExists`) before `dataSource`, connects via `${H2_URL:jdbc:h2:tcp://${H2_TCP_BIND_ADDRESS:127.0.0.1}:${H2_TCP_PORT:9092}/expensedb;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE}`, enables `/h2-console`, `flyway.enabled=true`, and `ddl-auto=validate`; `prod` uses Neon PostgreSQL (`${DB_URL}`, `${DB_USERNAME}`, `${DB_PASSWORD}`), `flyway.enabled=true`, `ddl-auto=validate`, and disables H2 console / SpringDoc endpoints.
+- **Vision REST Client, Controller & Persistence (Implemented):**
+  - `VisionServiceProperties` (`vision.service.{base-url,connect-timeout,read-timeout}`, defaults `http://localhost:8000`, `5s`, `30s`; validated positive timeouts via `@AssertTrue`) + `VisionClientConfig` (`RestClient` backed by `JdkClientHttpRequestFactory`).
+  - `VisionClientService` interface in `client/` (`processExpenseImage(MultipartFile)`) implemented by `VisionClientServiceImpl` (`client/impl/`): parses/normalizes MIME parameters, sanitizes or defaults blank multipart filenames, calls `POST /api/v1/expense`, preserves safe `400 Bad Request` messages, and maps non-400/empty-body/transport failures to `502 Bad Gateway` without leaking upstream error text.
+  - `ExpenseVisionController` (`POST /api/v1/expenses/extract`) returns `ExpenseExtractionResponse` (`id`, `is_financial`, `merchant_name`, `amount`, `date`, `payment_method`, `utr_number`, `created_at`, `updated_at`), with `exception/handler/GlobalExceptionHandler` extending `ResponseEntityExceptionHandler` (plus `MultipartException` -> `400` and `MaxUploadSizeExceededException` -> `413` formatted from `spring.servlet.multipart.max-file-size`).
+  - `ExpenseVisionService` interface in `service/` (`processExpenseImage(MultipartFile)`) implemented by `ExpenseVisionServiceImpl` (`service/impl/`): validates empty payload, parsed MIME allowlist, configured max file size (`413`), and PNG/JPEG/WebP magic bytes (using signature constants in `VisionConstants`); forwards the upload to `VisionClientService`; validates extracted string lengths and non-negative `NUMERIC(12, 2)` amount bounds (`502` on violation); maps/persists financial responses via MapStruct `ExpenseMapper` (`toEntity` logging a warning on invalid date format without PII, and `toExtractionResponse` combining vision fields with optional persisted `Expense` metadata) and `ExpenseRepository`.
+  - Persistence: `entity/Expense.java` (`expenses` table, `UUID` PK, `NUMERIC(12,2)` `amount`, `DATE` `transaction_date`, indexes on `transaction_date` and `utr_number`, `@PrePersist`/`@PreUpdate` timestamps), `repository/ExpenseRepository.java`, and Flyway migration `db/migration/V1__create_expenses_table.sql` (including `chk_expenses_amount_non_negative CHECK (amount IS NULL OR amount >= 0)`).
+  - Shared constants & helpers in `constants/VisionConstants.java` (`EXTRACT_EXPENSE_PATH`, `IMAGE_PART_NAME`, `MAX_FILE_SIZE_BYTES`, `MAX_MERCHANT_NAME_LENGTH`, `MAX_PAYMENT_METHOD_LENGTH`, `MAX_UTR_NUMBER_LENGTH`, `MAX_AMOUNT`, `PNG_SIGNATURE`, `JPEG_SIGNATURE`, `WEBP_RIFF_SIGNATURE`, `WEBP_FORMAT_SIGNATURE`, `MAX_HEADER_BYTES`, `ALLOWED_CONTENT_TYPES`, `parseBaseContentType`, `maxFileSizeExceededMessage`).
+  - DTO records: `ExpenseExtractionResponse`, `VisionExpenseResponse` (`is_financial`, `merchant_name`, `amount` as `BigDecimal`, `date`, `payment_method`, `utr_number`), `VisionErrorResponse`.
+  - Unit tests: `ExpenseCoreApiApplicationTest`, `ExpenseTest`, `ExpenseMapperTest`, `VisionClientServiceImplTest` (`MockRestServiceServer`), `ExpenseVisionServiceImplTest`, and `ExpenseVisionControllerTest`.
+  - Integration tests (Flyway enabled with `ddl-auto=validate` in `integration-test.properties`; paths resolved via `DataBuilder` from classpath module root): `ExpenseCoreApiApplicationIntegrationTest`, `ExpenseRepositoryIntegrationTest`, `VisionClientServiceImplIntegrationTest`, `ExpenseVisionServiceImplIntegrationTest`, and `ExpenseVisionControllerIntegrationTest`.
+- **Pending Security & Storage Features:** Spring Security OAuth2 Resource Server (JWT verification) and Cloudinary receipt storage integration.
   - Define explicit `@Column` names, constraints, and indexes.
   - Prefer lazy fetching on associations; use join fetches or entity graphs to avoid N+1 queries.
   - Wrap write service methods in `@Transactional(rollbackFor = Exception.class)`.

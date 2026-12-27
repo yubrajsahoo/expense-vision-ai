@@ -2,7 +2,7 @@ package io.github.yubrajsahoo.vision.expensecoreapi.integration.service.impl;
 
 import io.github.yubrajsahoo.vision.expensecoreapi.annotation.IntegrationTest;
 import io.github.yubrajsahoo.vision.expensecoreapi.constants.VisionConstants;
-import io.github.yubrajsahoo.vision.expensecoreapi.dto.VisionExpenseResponse;
+import io.github.yubrajsahoo.vision.expensecoreapi.dto.ExpenseExtractionResponse;
 import io.github.yubrajsahoo.vision.expensecoreapi.entity.Expense;
 import io.github.yubrajsahoo.vision.expensecoreapi.exception.VisionServiceException;
 import io.github.yubrajsahoo.vision.expensecoreapi.helper.DataBuilder;
@@ -40,8 +40,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @IntegrationTest
 class ExpenseVisionServiceImplIntegrationTest {
 
-    private static final Path VISION_IMAGES_DIR =
-            Path.of("..", "expense-vision-service", "tests", "resources", "images");
+    private static final Path VISION_IMAGES_DIR = DataBuilder.visionImagesDir();
 
     @Autowired
     private ExpenseVisionService expenseVisionService;
@@ -69,7 +68,7 @@ class ExpenseVisionServiceImplIntegrationTest {
                 MediaType.IMAGE_PNG_VALUE
         );
 
-        VisionExpenseResponse response = expenseVisionService.processExpenseImage(file);
+        ExpenseExtractionResponse response = expenseVisionService.processExpenseImage(file);
         List<Expense> persisted = expenseRepository.findAll();
 
         Path responseFile = DataBuilder.writeOutputJson("service/valid-financial-response.json", response);
@@ -79,6 +78,9 @@ class ExpenseVisionServiceImplIntegrationTest {
         assertThat(persisted).hasSize(1);
         Expense saved = persisted.getFirst();
         assertThat(saved.getId()).isNotNull();
+        assertThat(response.id()).isEqualTo(saved.getId());
+        assertThat(response.createdAt()).isEqualTo(saved.getCreatedAt());
+        assertThat(response.updatedAt()).isEqualTo(saved.getUpdatedAt());
         assertThat(saved.getMerchantName()).isEqualTo(response.merchantName());
         assertThat(saved.getAmount()).isEqualByComparingTo(response.amount());
         assertThat(saved.getCreatedAt()).isNotNull();
@@ -98,10 +100,11 @@ class ExpenseVisionServiceImplIntegrationTest {
                 MediaType.IMAGE_PNG_VALUE
         );
 
-        VisionExpenseResponse response = expenseVisionService.processExpenseImage(file);
+        ExpenseExtractionResponse response = expenseVisionService.processExpenseImage(file);
         Path outputFile = DataBuilder.writeOutputJson("service/invalid-financial-response.json", response);
 
         assertThat(response.isFinancial()).isFalse();
+        assertThat(response.id()).isNull();
         assertThat(expenseRepository.count()).isZero();
         assertThat(Files.exists(outputFile)).isTrue();
     }

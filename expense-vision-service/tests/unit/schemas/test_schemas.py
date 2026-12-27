@@ -92,3 +92,38 @@ def test_expense_data_invalid_is_financial_type():
 
     errors = exc_info.value.errors()
     assert errors[0]["loc"] == ("is_financial",)
+
+
+@pytest.mark.parametrize(
+    ("field_name", "max_len"),
+    [
+        ("merchant_name", 255),
+        ("payment_method", 50),
+        ("utr_number", 100),
+    ],
+)
+def test_expense_data_string_length_bounds(field_name: str, max_len: int):
+    """Verify string fields accept max length and reject overlong values."""
+    valid = ExpenseData(is_financial=True, **{field_name: "A" * max_len})
+    assert len(getattr(valid, field_name)) == max_len
+
+    with pytest.raises(ValidationError) as exc_info:
+        ExpenseData(is_financial=True, **{field_name: "A" * (max_len + 1)})
+
+    assert exc_info.value.errors()[0]["loc"] == (field_name,)
+
+
+@pytest.mark.parametrize("amount", [0.0, 9999999999.99])
+def test_expense_data_accepts_valid_amount_bounds(amount: float):
+    """Verify amount accepts inclusive lower and upper NUMERIC(12, 2) bounds."""
+    data = ExpenseData(is_financial=True, amount=amount)
+    assert data.amount == amount
+
+
+@pytest.mark.parametrize("amount", [-0.01, 10000000000.0])
+def test_expense_data_rejects_out_of_range_amount(amount: float):
+    """Verify amount rejects negative values and values exceeding NUMERIC(12, 2)."""
+    with pytest.raises(ValidationError) as exc_info:
+        ExpenseData(is_financial=True, amount=amount)
+
+    assert exc_info.value.errors()[0]["loc"] == ("amount",)

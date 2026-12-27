@@ -1,6 +1,7 @@
 package io.github.yubrajsahoo.vision.expensecoreapi.unit.mapper;
 
 import io.github.yubrajsahoo.vision.expensecoreapi.annotation.UnitTest;
+import io.github.yubrajsahoo.vision.expensecoreapi.dto.ExpenseExtractionResponse;
 import io.github.yubrajsahoo.vision.expensecoreapi.dto.VisionExpenseResponse;
 import io.github.yubrajsahoo.vision.expensecoreapi.entity.Expense;
 import io.github.yubrajsahoo.vision.expensecoreapi.helper.DataBuilder;
@@ -11,7 +12,9 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mapstruct.factory.Mappers;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -75,5 +78,39 @@ class ExpenseMapperTest {
         Expense entity = expenseMapper.toEntity(response);
 
         assertThat(entity.getTransactionDate()).isNull();
+    }
+
+    /**
+     * Verifies that {@link ExpenseMapper#toExtractionResponse} combines vision fields
+     * with saved entity metadata, leaves metadata null when no entity is saved, and
+     * returns {@code null} when both arguments are {@code null}.
+     */
+    @Test
+    void toExtractionResponseMapsVisionAndOptionalSavedExpense() {
+        VisionExpenseResponse vision = DataBuilder.readJson(
+                "vision-expense-financial.json", VisionExpenseResponse.class);
+        UUID id = UUID.fromString("00000000-0000-0000-0000-000000000099");
+        Instant createdAt = Instant.parse("2026-12-27T08:00:00Z");
+        Instant updatedAt = Instant.parse("2026-12-27T09:00:00Z");
+        Expense saved = Expense.builder().id(id).createdAt(createdAt).updatedAt(updatedAt).build();
+
+        ExpenseExtractionResponse combined = expenseMapper.toExtractionResponse(vision, saved);
+        assertThat(combined.id()).isEqualTo(id);
+        assertThat(combined.isFinancial()).isTrue();
+        assertThat(combined.merchantName()).isEqualTo(vision.merchantName());
+        assertThat(combined.amount()).isEqualByComparingTo(vision.amount());
+        assertThat(combined.date()).isEqualTo(vision.date());
+        assertThat(combined.paymentMethod()).isEqualTo(vision.paymentMethod());
+        assertThat(combined.utrNumber()).isEqualTo(vision.utrNumber());
+        assertThat(combined.createdAt()).isEqualTo(createdAt);
+        assertThat(combined.updatedAt()).isEqualTo(updatedAt);
+
+        ExpenseExtractionResponse withoutEntity = expenseMapper.toExtractionResponse(vision, null);
+        assertThat(withoutEntity.id()).isNull();
+        assertThat(withoutEntity.createdAt()).isNull();
+        assertThat(withoutEntity.updatedAt()).isNull();
+        assertThat(withoutEntity.merchantName()).isEqualTo(vision.merchantName());
+
+        assertThat(expenseMapper.toExtractionResponse(null, null)).isNull();
     }
 }

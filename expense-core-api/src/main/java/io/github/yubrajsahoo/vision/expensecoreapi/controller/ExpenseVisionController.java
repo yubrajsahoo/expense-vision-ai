@@ -1,7 +1,7 @@
 package io.github.yubrajsahoo.vision.expensecoreapi.controller;
 
 import io.github.yubrajsahoo.vision.expensecoreapi.constants.VisionConstants;
-import io.github.yubrajsahoo.vision.expensecoreapi.dto.VisionExpenseResponse;
+import io.github.yubrajsahoo.vision.expensecoreapi.dto.ExpenseExtractionResponse;
 import io.github.yubrajsahoo.vision.expensecoreapi.service.ExpenseVisionService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -33,7 +33,7 @@ public class ExpenseVisionController {
      * and persistence to {@link ExpenseVisionService}, and returns the extracted data.
      *
      * @param image uploaded image file ({@code image/png}, {@code image/jpeg}, {@code image/jpg}, or {@code image/webp})
-     * @return {@code 200 OK} containing the structured {@link VisionExpenseResponse}
+     * @return {@code 200 OK} containing the structured {@link ExpenseExtractionResponse}
      */
     @Operation(summary = "Extract expense data from a receipt or UPI screenshot")
     @PostMapping(
@@ -41,7 +41,7 @@ public class ExpenseVisionController {
             consumes = MediaType.MULTIPART_FORM_DATA_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE
     )
-    public ResponseEntity<VisionExpenseResponse> extractExpense(
+    public ResponseEntity<ExpenseExtractionResponse> extractExpense(
             @RequestParam(VisionConstants.IMAGE_PART_NAME) MultipartFile image
     ) {
         return ResponseEntity.ok(expenseVisionService.processExpenseImage(image));
