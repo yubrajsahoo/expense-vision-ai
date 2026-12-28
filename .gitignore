@@ -1,0 +1,7 @@
+# Local AI memory and reports
+.ai/memory/
+.ai/reports/
+reports/
+data/
+/.idea/
+/expense-core-api/src/test/resources/output/

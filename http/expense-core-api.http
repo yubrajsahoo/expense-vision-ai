@@ -1,0 +1,21 @@
+@baseUrl = http://localhost:8080
+
+### Health Check
+GET {{baseUrl}}/actuator/health
+Accept: application/json
+
+### OpenAPI Spec
+GET {{baseUrl}}/v3/api-docs
+Accept: application/json
+
+### Extract Expense
+POST {{baseUrl}}/api/v1/expenses/extract
+Accept: application/json
+Content-Type: multipart/form-data; boundary=WebAppBoundary
+
+--WebAppBoundary
+Content-Disposition: form-data; name="image"; filename="valid_financial_image.png"
+Content-Type: image/png
+
+< ../expense-vision-service/tests/resources/images/valid_financial_image.png
+--WebAppBoundary--

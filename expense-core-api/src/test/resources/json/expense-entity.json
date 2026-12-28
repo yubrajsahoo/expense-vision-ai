@@ -1,0 +1,7 @@
+{
+  "merchantName": "Sample Store",
+  "amount": 199.50,
+  "transactionDate": "2026-11-18",
+  "paymentMethod": "UPI",
+  "utrNumber": "123456789012"
+}
